@@ -12,9 +12,9 @@ use gizmo_core::settings::{EFFECT, FX_MIX, SETTINGS, TEMPO, VARIATION};
 use gizmo_plugin::banks::{SaveTo, parse};
 use gizmo_plugin::engine::{Control, Engine, MidiEvent, Shared, Status};
 use gizmo_plugin::files::{Settings, Store};
-use gizmo_plugin::igfx;
+use gizmo_plugin::igfx::{self, Random};
 use gizmo_plugin::igfx_map::{ENTRIES, Entry, apply_igfx_params_scoped, extract_igfx_params};
-use gizmo_plugin::patch::{Patch, Rng, Scope, Target};
+use gizmo_plugin::patch::{Patch, Target};
 
 /// The file with the operating system, if it is there.
 fn os() -> Option<PathBuf> {
@@ -212,7 +212,9 @@ fn a_random_patch_is_taken_in_completely() {
     let Some(mut rig) = Rig::new("random") else {
         return;
     };
-    let wanted = rig.patch().randomized(Scope::All, 0.5, &mut Rng(3));
+    // Edits one by one, as from a project of an earlier version.
+    let mut wanted = rig.patch();
+    apply_igfx_params_scoped(&mut wanted, &any_values(5), 0);
     let start = Instant::now();
     rig.shared.apply(&wanted);
     rig.settle();
@@ -257,8 +259,8 @@ fn a_generated_sound_arrives_whole_and_undo_brings_the_old_one_back() {
         }
         apply_igfx_params_scoped(&mut wanted, &any_values(seed), 0);
         wanted.name = format!("Rnd {seed}");
-        let patch = Box::new(wanted.clone());
-        rig.shared.send(Control::Random { patch, new });
+        let patch = wanted.clone();
+        rig.shared.play_random(Random { patch, new });
         rig.settle();
         rig.play(0.2);
         let got = rig.patch();

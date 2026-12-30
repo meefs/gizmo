@@ -6,9 +6,72 @@ use gizmo_core::params::{KEYS, OSCILLATORS};
 use gizmo_core::record::Record;
 use gizmo_core::settings::VARIATION;
 
+use zerosize_randomize::ui::IgfxUiState;
+use zerosize_randomize::{IgfxModel, IgfxSynth, no_limits};
+
 use crate::banks::Dump;
-use crate::igfx_map::LAYERS;
+use crate::igfx_map::{
+    IGFX_RACKS, IGFX_SCHEMA_HASH, IGFX_SLOTS, LAYERS, NEUTRAL_PARAMS, OCTAVE_PARAMS,
+    apply_igfx_params_scoped, extract_igfx_params,
+};
 use crate::patch::{Patch, Target};
+
+/// The trained network. It holds nothing of the instrument's own software or presets.
+pub const MODEL_BYTES: &[u8] = include_bytes!("../assets/igfx.igfx");
+
+pub const SYNTH: IgfxSynth = IgfxSynth {
+    schema_hash: IGFX_SCHEMA_HASH,
+    slots: IGFX_SLOTS,
+    racks: IGFX_RACKS,
+    octaves: OCTAVE_PARAMS,
+    neutral: NEUTRAL_PARAMS,
+    limits: no_limits,
+};
+
+/// # Panics
+/// If the model is for another parameter list, which the tests rule out.
+#[must_use]
+pub fn load_model() -> IgfxModel {
+    IgfxModel::from_bytes(MODEL_BYTES, SYNTH).expect("the model is for this parameter list")
+}
+
+/// A generated patch.
+#[derive(Clone, Debug)]
+pub struct Random {
+    pub patch: Patch,
+    /// Nothing is left of the sound before.
+    pub new: bool,
+}
+
+/// From this amount on a sound of scope ALL is a new one. Below, it is a variation of the sound
+/// before and keeps its other layers.
+const NEW_FROM: f32 = 0.5;
+
+/// Makes up a sound of the chosen type, or nothing at an amount of 0.
+pub fn generate(state: &mut IgfxUiState, now: &Patch) -> Option<Random> {
+    let amount = state.amount;
+    if amount <= 0.0 {
+        return None;
+    }
+    let mut patch = now.clone();
+    let new = state.scope == 0 && amount >= NEW_FROM;
+    if new {
+        clear(&mut patch);
+        // Sixteen characters are all that a name can have.
+        patch.name = format!("RND {}", state.category.label());
+    }
+    let scope = state.scope as u8;
+    let values = state.model.generate_blended_stratified(
+        state.category,
+        amount,
+        scope,
+        &extract_igfx_params(now),
+        &mut state.deck,
+        &mut state.rng,
+    );
+    apply_igfx_params_scoped(&mut patch, &values, scope);
+    Some(Random { patch, new })
+}
 
 /// Makes room for a sound that is new from top to bottom: only its layers
 /// play, on the whole keyboard and at every velocity.

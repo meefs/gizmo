@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::banks::{self, Id, OWN_PRESETS, SaveTo};
 use crate::files::{Settings, Store};
-use crate::igfx;
+use crate::igfx::{self, Random};
 use crate::patch::{Patch, Target};
 
 /// Samples rendered between looks at the queues.
@@ -115,11 +115,8 @@ pub enum Control {
     Knob(usize, u16),
     /// Play a preset dump. It takes the place of the edited preset and is stored nowhere.
     Load(Arc<Vec<u8>>),
-    /// Play a generated patch, see [`igfx::dump`].
-    Random {
-        patch: Box<Patch>,
-        new: bool,
-    },
+    /// Play what RANDOM made up.
+    Random(Box<Random>),
     Export(PathBuf),
     /// Save the preset with its edits to a bank, under a name.
     SaveTo(SaveTo, String),
@@ -316,6 +313,12 @@ impl Shared {
     pub fn restore(&self, project: Project) {
         self.view().restore = Some(project);
         self.send(Control::Restore);
+    }
+
+    pub fn play_random(&self, random: Random) {
+        // What is asked for next goes on from here, before the instrument has it.
+        self.view().patch = random.patch.clone();
+        self.send(Control::Random(Box::new(random)));
     }
 
     /// Goes back to an earlier state. Only another preset dump interrupts the sound.
@@ -867,7 +870,8 @@ impl Worker {
                 self.publish();
                 self.shared.view().sysex = Some(sysex);
             }
-            Control::Random { patch, new } => {
+            Control::Random(random) => {
+                let Random { patch, new } = *random;
                 self.shared.view().pending.clear();
                 self.early = None;
                 silence(m, self.shared.base_channel.load(Relaxed));

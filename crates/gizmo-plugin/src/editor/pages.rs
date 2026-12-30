@@ -6,15 +6,16 @@ use gizmo_core::params::{
 use gizmo_core::settings::{EFFECT, EFFECTS, PRESET_SETTINGS, REVERB, TEMPO};
 use nih_plug::prelude::ParamSetter;
 use nih_plug_egui::egui::{Rect, Ui, pos2};
+use zerosize_randomize::ui::draw_igfx_controls;
 use zerosize_ui::{
-    AmountSlider, Button, ChainHit, DotGraph, Icon, Label, Node, NodeState, Numeral, Segment,
-    SignalChain, Type, rule,
+    ChainHit, DotGraph, Label, Node, NodeState, Numeral, Segment, SignalChain, Type, rule,
 };
 
 use super::pages_banks::changed;
 use super::{Gui, LEFT, Page, RIGHT, area, at};
+use crate::igfx_map::SCOPES;
 use crate::params::REST;
-use crate::patch::{Scope, Target};
+use crate::patch::Target;
 
 fn wave_name(n: i16) -> &'static str {
     let index = usize::try_from(n).ok().and_then(|n| n.checked_sub(1));
@@ -34,25 +35,16 @@ impl Gui {
             ui.spacing_mut().item_spacing.y = 18.0;
             ui.add(Label::title(&name));
             ui.add(Label::sub(&sub).style(Type::SUBLABEL));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 24.0;
-                ui.add(AmountSlider::new(&mut self.amount));
-                let random = Button::new("RANDOM")
-                    .strong(true)
-                    .icon(Icon::Dice)
-                    .width(150.0);
-                if ui.add(random).clicked() {
-                    let scope = Scope::ALL[self.scope];
-                    let patch = self.patch.randomized(scope, self.amount, &mut self.rng);
-                    self.replace(patch);
-                }
-                if ui.add(Button::new("UNDO")).clicked()
-                    && let Some(patch) = self.undo.pop()
-                {
-                    self.shared.apply(&patch);
-                }
-            });
-            ui.add(Segment::new(&mut self.scope, &Scope::LABELS).caption("SCOPE"));
+            let can_undo = !self.undo.is_empty();
+            let clicked = draw_igfx_controls(ui, &mut self.igfx, &SCOPES, can_undo);
+            if clicked.generate {
+                self.randomize();
+            }
+            if clicked.undo
+                && let Some(project) = self.undo.pop()
+            {
+                self.shared.back_to(project);
+            }
         });
 
         let details = [0, 1, 2, 3].map(|s| {

@@ -12,6 +12,8 @@ use gizmo_core::params::{ENVELOPES, FILTER_1, FILTER_2, KEYS, LEVEL, LFO, NOISE,
 use gizmo_core::params::{PITCH, Param, WAVE, WAVES};
 use gizmo_core::settings::{EFFECT, FX_MIX, REVERB, REVERB_MIX, SETTINGS, VARIATION, VARIATIONS};
 
+use zerosize_randomize::{NeutralParam, OctaveParam};
+
 use crate::patch::{Patch, Target};
 
 /// Sounds of a preset that RANDOM makes. The others stay silent.
@@ -219,9 +221,290 @@ pub fn manifest_json() -> String {
     serde_json::to_string_pretty(&manifest).expect("plain data")
 }
 
+// What `randomizer install` prints, from igfx/profile.toml.
+pub const IGFX_SCHEMA_HASH: u64 = 0xB2BD5E46D9241B40;
+pub const IGFX_SLOTS: usize = 128;
+pub const IGFX_RACKS: usize = 8;
+pub const OCTAVE_PARAMS: &[OctaveParam] = &[
+    OctaveParam {
+        index: 14,
+        center: 0.0,
+        step: 12.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.semitone
+    OctaveParam {
+        index: 116,
+        center: 0.0,
+        step: 12.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.semitone
+    OctaveParam {
+        index: 219,
+        center: 0.0,
+        step: 12.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.semitone
+    OctaveParam {
+        index: 321,
+        center: 0.0,
+        step: 12.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.semitone
+];
+pub const NEUTRAL_PARAMS: &[NeutralParam] = &[
+    NeutralParam {
+        index: 16,
+        value: 17.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.key_track
+    NeutralParam {
+        index: 118,
+        value: 17.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.key_track
+    NeutralParam {
+        index: 221,
+        value: 17.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.key_track
+    NeutralParam {
+        index: 323,
+        value: 17.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.key_track
+    NeutralParam {
+        index: 15,
+        value: 0.0,
+        within: 14.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.fine
+    NeutralParam {
+        index: 117,
+        value: 0.0,
+        within: 14.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.fine
+    NeutralParam {
+        index: 220,
+        value: 0.0,
+        within: 14.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.fine
+    NeutralParam {
+        index: 322,
+        value: 0.0,
+        within: 14.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.fine
+    NeutralParam {
+        index: 19,
+        value: 0.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.env_1_amount
+    NeutralParam {
+        index: 121,
+        value: 0.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.env_1_amount
+    NeutralParam {
+        index: 224,
+        value: 0.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.env_1_amount
+    NeutralParam {
+        index: 326,
+        value: 0.0,
+        within: 0.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.env_1_amount
+    NeutralParam {
+        index: 20,
+        value: 0.0,
+        within: 6.0,
+        categories: &[0, 1, 2, 3, 4, 7],
+    }, // s1.o1.pitch.lfo_amount
+    NeutralParam {
+        index: 122,
+        value: 0.0,
+        within: 6.0,
+        categories: &[0, 1, 2, 3, 4, 7],
+    }, // s1.o2.pitch.lfo_amount
+    NeutralParam {
+        index: 225,
+        value: 0.0,
+        within: 6.0,
+        categories: &[0, 1, 2, 3, 4, 7],
+    }, // s2.o1.pitch.lfo_amount
+    NeutralParam {
+        index: 327,
+        value: 0.0,
+        within: 6.0,
+        categories: &[0, 1, 2, 3, 4, 7],
+    }, // s2.o2.pitch.lfo_amount
+    NeutralParam {
+        index: 22,
+        value: 0.0,
+        within: 8.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.mod_amount
+    NeutralParam {
+        index: 124,
+        value: 0.0,
+        within: 8.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.mod_amount
+    NeutralParam {
+        index: 227,
+        value: 0.0,
+        within: 8.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.mod_amount
+    NeutralParam {
+        index: 329,
+        value: 0.0,
+        within: 8.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.mod_amount
+    NeutralParam {
+        index: 18,
+        value: 0.0,
+        within: 40.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o1.pitch.glide_time
+    NeutralParam {
+        index: 120,
+        value: 0.0,
+        within: 40.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s1.o2.pitch.glide_time
+    NeutralParam {
+        index: 223,
+        value: 0.0,
+        within: 40.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o1.pitch.glide_time
+    NeutralParam {
+        index: 325,
+        value: 0.0,
+        within: 40.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7],
+    }, // s2.o2.pitch.glide_time
+    NeutralParam {
+        index: 20,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o1.pitch.lfo_amount
+    NeutralParam {
+        index: 93,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o1.lfo.depth
+    NeutralParam {
+        index: 98,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o1.lfo.depth_amount
+    NeutralParam {
+        index: 122,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o2.pitch.lfo_amount
+    NeutralParam {
+        index: 195,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o2.lfo.depth
+    NeutralParam {
+        index: 200,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s1.o2.lfo.depth_amount
+    NeutralParam {
+        index: 225,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o1.pitch.lfo_amount
+    NeutralParam {
+        index: 298,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o1.lfo.depth
+    NeutralParam {
+        index: 303,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o1.lfo.depth_amount
+    NeutralParam {
+        index: 327,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o2.pitch.lfo_amount
+    NeutralParam {
+        index: 400,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o2.lfo.depth
+    NeutralParam {
+        index: 405,
+        value: 0.0,
+        within: 0.0,
+        categories: &[6],
+    }, // s2.o2.lfo.depth_amount
+    NeutralParam {
+        index: 84,
+        value: 62.0,
+        within: 14.0,
+        categories: &[2],
+    }, // s1.o1.env3.release
+    NeutralParam {
+        index: 186,
+        value: 62.0,
+        within: 14.0,
+        categories: &[2],
+    }, // s1.o2.env3.release
+    NeutralParam {
+        index: 289,
+        value: 62.0,
+        within: 14.0,
+        categories: &[2],
+    }, // s2.o1.env3.release
+    NeutralParam {
+        index: 391,
+        value: 62.0,
+        within: 14.0,
+        categories: &[2],
+    }, // s2.o2.env3.release
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The training reads the list from a file, which has to be written again after a change.
+    #[test]
+    fn the_file_for_the_training_is_this_list() {
+        let file = include_str!("../../../igfx/param_manifest.json");
+        let json = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
+        assert_eq!(json(file), json(&manifest_json()));
+    }
 
     #[test]
     fn the_list_has_every_parameter_once() {

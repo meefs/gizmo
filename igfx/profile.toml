@@ -2,6 +2,7 @@
 # expressions that match a whole id; values are the firmware's own. The steps are in igfx/README.md.
 
 [paths]
+seeds = "igfx/presets.json"
 harness = "target/release/examples/igfx_harness"
 model = "crates/gizmo-plugin/assets/igfx.igfx"
 
@@ -47,6 +48,12 @@ for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
 [tuning.neutral."s.\\.o.\\.(pitch\\.lfo_amount|lfo\\.depth(_amount)?)"]
 value = 0
 for = ["sequence"]
+
+# Release: 48 to 76 rings on without going on for ever.
+[tuning.neutral."s.\\.o.\\.env3\\.release"]
+value = 62
+within = 14
+for = ["pad"]
 
 [effects]
 params = "fx\\..*"
@@ -153,3 +160,106 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 "fx\\.effect" = 200
 "fx\\.variation" = 60
 "fx\\.reverb" = 30
+
+# ---- First guesses for what the search does not find by itself. FIZDRUMS (wave 3) is a kit that the
+# pitch picks from. With key track at 0 a drum is the same on every key. Bus 5 is dry.
+[recipes.kick]
+"s1\\.on" = 1
+"s2\\.on" = 0
+"s1\\.o1\\.level\\.oscillator" = 1
+"s1\\.o1\\.wave\\.number" = 57
+"s1\\.o2\\.wave\\.number" = [1, 3]
+"s1\\.o.\\.level\\.fx_bus" = 5
+"s1\\.o1\\.level\\.volume" = [8, 14]
+"s1\\.o2\\.level\\.volume" = [-12, 14]
+"s1\\.o1\\.pitch\\.semitone" = [-32, -22]
+"s1\\.o2\\.pitch\\.semitone" = [-32, 0]
+"s1\\.o.\\.pitch\\.key_track" = 0
+"s1\\.o.\\.pitch\\.lfo_amount" = 0
+"s1\\.o.\\.pitch\\.mod_amount" = 0
+"s1\\.o.\\.pitch\\.env_1_amount" = [35, 75]
+"s1\\.o.\\.env1\\.(attack|level_3|decay|sustain)" = 0
+"s1\\.o.\\.env1\\.attack_level" = 127
+"s1\\.o.\\.env1\\.time_2" = [4, 20]
+"s1\\.o.\\.env1\\.level_2" = [10, 45]
+"s1\\.o.\\.env1\\.time_3" = [5, 25]
+"s1\\.o.\\.env3\\.(attack|level_3|decay|sustain)" = 0
+"s1\\.o.\\.env3\\.attack_level" = 127
+"s1\\.o.\\.env3\\.time_2" = [10, 24]
+"s1\\.o.\\.env3\\.level_2" = [90, 127]
+"s1\\.o.\\.env3\\.time_3" = [18, 38]
+"s1\\.o.\\.env3\\.release" = [20, 45]
+
+[recipes.hat]
+"s1\\.on" = 1
+"s2\\.on" = 0
+"s1\\.o1\\.level\\.oscillator" = 1
+"s1\\.o.\\.wave\\.number" = 3
+"s1\\.o.\\.level\\.volume" = [2, 14]
+"s1\\.o.\\.level\\.fx_bus" = 5
+"s1\\.o.\\.pitch\\.key_track" = 0
+"s1\\.o.\\.pitch\\.semitone" = [-12, 8]
+"s1\\.o.\\.env3\\.sustain" = 0
+"s1\\.o.\\.env3\\.attack" = 0
+
+[recipes.snare]
+"s1\\.on" = 1
+"s1\\.o.\\.level\\.oscillator" = 1
+"s1\\.o1\\.wave\\.number" = 3
+"s1\\.o1\\.pitch\\.semitone" = [-30, -8]
+"s1\\.o2\\.pitch\\.semitone" = [-14, 0]
+"s1\\.o.\\.pitch\\.key_track" = 0
+"s1\\.o.\\.level\\.volume" = [2, 14]
+"s1\\.o.\\.env3\\.(attack|sustain|level_3)" = 0
+"s1\\.o.\\.env3\\.time_3" = [14, 34]
+"s2\\.on" = 0
+
+[recipes.percussion]
+"s1\\.on" = 1
+"s1\\.o1\\.level\\.oscillator" = 1
+"s1\\.o1\\.level\\.volume" = [2, 14]
+"s1\\.o1\\.pitch\\.key_track" = 0
+"s1\\.o1\\.pitch\\.semitone" = [-36, 12]
+"s.\\.o.\\.env3\\.(attack|sustain|level_3)" = 0
+"s.\\.o.\\.env3\\.time_3" = [8, 32]
+
+[recipes.cymbal]
+"s1\\.on" = 1
+"s1\\.o1\\.level\\.oscillator" = 1
+"s1\\.o1\\.wave\\.number" = 3
+"s1\\.o.\\.level\\.volume" = [6, 14]
+"s1\\.o.\\.pitch\\.key_track" = 0
+"s1\\.o1\\.pitch\\.semitone" = [-12, 20]
+"s1\\.o2\\.pitch\\.semitone" = [12, 60]
+"s1\\.o.\\.env3\\.attack" = 0
+"s1\\.o.\\.env3\\.release" = [45, 75]
+"s1\\.o.\\.level\\.fx_bus" = [0, 4]
+"fx\\.reverb_mix" = [60, 127]
+
+[recipes.bass]
+"s1\\.on" = 1
+"s1\\.o1\\.level\\.oscillator" = 1
+"s.\\.o.\\.pitch\\.semitone" = [-14, -10]
+"s1\\.o.\\.level\\.volume" = [0, 14]
+"s.\\.o.\\.level\\.fx_bus" = 5
+"s.\\.o.\\.env3\\.attack" = 0
+"s.\\.o.\\.env3\\.release" = [0, 24]
+
+[recipes.pad]
+"s.\\.o.\\.env3\\.attack" = [40, 66]
+"s.\\.o.\\.env3\\.(level_2|level_3|sustain)" = [95, 127]
+"s.\\.o.\\.env3\\.release" = [48, 70]
+
+[recipes.sequence]
+"s.\\.o.\\.env3\\.attack" = 0
+"s.\\.o.\\.env3\\.release" = [0, 25]
+"s.\\.o.\\.level\\.fx_bus" = 5
+"s.\\.o.\\.level\\.volume" = [-6, 14]
+
+[recipes.ambient]
+"s.\\.o.\\.env3\\.attack" = [48, 72]
+"s.\\.o.\\.env3\\.release" = [55, 78]
+
+[gates.kick] # this synth can hit hard, and lets a drum play the same on every key
+loud = [-15, 0]
+key_shift = [0, 1.5]
