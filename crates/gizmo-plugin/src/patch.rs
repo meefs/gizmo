@@ -3,8 +3,9 @@
 use gizmo_core::machine::Machine;
 use gizmo_core::params::{self, FILTER_1, KEYS, LEVEL, LFO, NOISE, OSCILLATORS, PITCH, SOUNDS};
 use gizmo_core::params::{ENVELOPES, FILTER_2, Param, WAVE, WAVES, preset};
+use gizmo_core::record::{Effects, Record};
 use gizmo_core::settings::{
-    EFFECT, FX_MIX, PRESET_SETTINGS, REVERB, SETTINGS, VARIATION, VARIATIONS,
+    EFFECT, FX_MIX, PRESET_SETTINGS, REVERB, REVERB_MIX, SETTINGS, VARIATION, VARIATIONS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -104,6 +105,31 @@ impl Patch {
             }
         }
         patch
+    }
+
+    /// Puts all of it into a preset that is about to be sent to the instrument.
+    /// `flash` has the list of the waves. The settings of the arpeggiator are
+    /// not among a preset's known bytes; only the panel can change those.
+    pub fn write(&self, flash: &[u8], to: &mut Record) {
+        for (s, sound) in self.sounds.iter().enumerate() {
+            to.enable(s, sound.on);
+            for (o, osc) in sound.osc.iter().enumerate() {
+                if osc.wave > 0 {
+                    to.set_wave(flash, s, o, osc.wave as usize);
+                }
+                for p in params::all() {
+                    to.set(s, o, p, osc.values[usize::from(p.id)]);
+                }
+            }
+        }
+        let setting = |i: usize| self.settings.get(i).copied().unwrap_or(0);
+        to.set_effects(Effects {
+            effect: setting(EFFECT) as usize,
+            variation: setting(VARIATION) as i8,
+            reverb: setting(REVERB) as i8,
+            effect_mix: setting(FX_MIX) as u8,
+            reverb_mix: setting(REVERB_MIX) as u8,
+        });
     }
 
     #[must_use]

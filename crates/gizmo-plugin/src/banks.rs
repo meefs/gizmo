@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::{fs, io};
 
+use gizmo_core::record::Record;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Store;
@@ -86,6 +87,13 @@ impl Dump {
         m.extend(sum(&m[Self::DATA..]));
         m.push(0xF7);
         Self::new(m)
+    }
+
+    /// The dump of an edited preset, under a name.
+    #[must_use]
+    pub fn of_record(r: &Record, name: &str) -> Self {
+        let [a, b, c, d] = &r.sounds;
+        Self::of(&r.preset, [a, b, c, d]).named(name)
     }
 
     /// The same preset under another name, of which the first 16 characters count.

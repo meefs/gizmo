@@ -6,6 +6,8 @@ pub mod bg3d;
 pub mod editor;
 pub mod engine;
 pub mod files;
+pub mod igfx;
+pub mod igfx_map;
 pub mod output;
 pub mod params;
 pub mod patch;

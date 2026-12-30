@@ -321,11 +321,11 @@ pub mod preset {
 
 // Edit buffer layout in RAM, established by sending each NRPN and watching
 // which bytes follow it.
-const SOUND: usize = 0x2A380;
-const SOUND_SIZE: usize = 0x1F4;
+pub(crate) const SOUND: usize = 0x2A380;
+pub(crate) const SOUND_SIZE: usize = 0x1F4;
 const SOUND_NAME: usize = 0x28;
-const OSCILLATOR_SIZE: usize = 0xB4;
-const PRESET: usize = 0xDA20;
+pub(crate) const OSCILLATOR_SIZE: usize = 0xB4;
+pub(crate) const PRESET: usize = 0xDA20;
 const PRESET_NAME: usize = 8;
 /// First preset of each factory bank in flash, and the distance to the next.
 const PRESET_TABLES: [usize; 2] = [0x2_7958, 0x3_BC08];
@@ -335,13 +335,13 @@ const USER_PRESETS: usize = 0xF_0000;
 /// Front-panel knob that selects the wave.
 const WAVE_KNOB: usize = 10;
 /// Checksums of the wave groups in flash; empty groups have 0.
-const WAVE_CHECKSUMS: usize = 0x1_9D48;
-const WAVE_GROUPS: usize = 72;
+pub(crate) const WAVE_CHECKSUMS: usize = 0x1_9D48;
+pub(crate) const WAVE_GROUPS: usize = 72;
 const CURRENT_PRESET: usize = 0x7281;
 
 /// Distance from parameter number to offset in the sound record. The record
 /// has a tagged header before the envelopes and the LFO, hence the steps.
-const fn offset(id: u8) -> usize {
+pub(crate) const fn offset(id: u8) -> usize {
     id as usize
         + match id {
             0..=22 => 0x95,

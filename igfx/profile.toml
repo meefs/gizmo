@@ -1,0 +1,155 @@
+# What the training of RANDOM has to know about the Fizmo beside its parameters. Patterns are regular
+# expressions that match a whole id; values are the firmware's own. The steps are in igfx/README.md.
+
+[paths]
+harness = "target/release/examples/igfx_harness"
+model = "crates/gizmo-plugin/assets/igfx.igfx"
+
+# ---- Tuning: what can move a held note off its key.
+
+[tuning.octaves."s1.o1.pitch.semitone"]
+center = 0
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.octaves."s1.o2.pitch.semitone"]
+center = 0
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.octaves."s2.o1.pitch.semitone"]
+center = 0
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.octaves."s2.o2.pitch.semitone"]
+center = 0
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+
+[tuning.neutral."s.\\.o.\\.pitch\\.key_track"] # 17 follows the keys
+value = 17
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.neutral."s.\\.o.\\.pitch\\.fine"]
+value = 0
+within = 14
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.neutral."s.\\.o.\\.pitch\\.env_1_amount"]
+value = 0
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.neutral."s.\\.o.\\.pitch\\.lfo_amount"]
+value = 0
+within = 6
+for = ["synth", "bass", "pad", "lead", "keys", "ambient"]
+[tuning.neutral."s.\\.o.\\.pitch\\.mod_amount"]
+value = 0
+within = 8
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+[tuning.neutral."s.\\.o.\\.pitch\\.glide_time"]
+value = 0
+within = 40
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient"]
+
+# SEQUENCE is for sounds to play sequences with: no movement of their own.
+[tuning.neutral."s.\\.o.\\.(pitch\\.lfo_amount|lfo\\.depth(_amount)?)"]
+value = 0
+for = ["sequence"]
+
+[effects]
+params = "fx\\..*"
+types = ["fx.effect"]
+
+[sections]
+layer1 = "s1\\..*"
+layer2 = "s2\\..*"
+waves = "s.\\.o.\\.wave\\..*"
+pitch = "s.\\.o.\\.(pitch|voice)\\..*"
+levels = "s.\\.(on|o.\\.level\\..*)"
+filter = "s.\\.o.\\.filter.\\..*"
+env_pitch = "s.\\.o.\\.env1\\..*"
+env_filter = "s.\\.o.\\.env2\\..*"
+env_amp = "s.\\.o.\\.env3\\..*"
+mod = "s.\\.o.\\.(lfo|noise)\\..*"
+fx = "fx\\..*"
+
+[search]
+redraw = ["s1.o1.wave.number", "s1.o2.wave.number", "s2.o1.wave.number", "s2.o2.wave.number", "fx.effect", "fx.variation"]
+
+# ---- What makes two visits to the same slot differ, in halves of the range.
+[[macros]]
+move = { "s.\\.o.\\.filter1\\.cutoff" = 0.12 }
+[[macros]]
+move = { "s.\\.o.\\.filter1\\.resonance" = 0.14 }
+[[macros]]
+move = { "s.\\.o.\\.filter1\\.env_2_amount" = 0.14 }
+[[macros]]
+move = { "s.\\.o.\\.wave\\.start" = 0.14 }
+[[macros]]
+move = { "s.\\.o.\\.wave\\.mod_amount" = 0.10 }
+[[macros]]
+move = { "s.\\.o.\\.env2\\.(time_2|time_3|decay)" = 0.10 }
+[[macros]]
+move = { "s.\\.o.\\.env1\\.(time_2|time_3|decay)" = 0.10 }
+[[macros]]
+move = { "s.\\.o.\\.env3\\.(decay|release)" = 0.06 }
+[[macros]]
+move = { "s.\\.o.\\.lfo\\.rate" = 0.10 }
+[[macros]]
+move = { "s2\\.o.\\.level\\.volume" = 0.08 }
+[[macros]]
+move = { "s.\\.o.\\.pitch\\.fine" = 0.02 }
+[[macros]]
+move = { "fx\\.(effect|reverb)_mix" = 0.12 }
+
+# ---- What nobody hears goes to its default, so that the network need not learn it.
+[[inaudible]]
+when = { id = "s2\\.on", equals = 0 }
+reset = "s2\\..*"
+[[inaudible]]
+when = { id = "s1\\.on", equals = 0 }
+reset = "s1\\..*"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.level\\.oscillator", equals = 0 }
+reset = "\\1\\..*"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.pitch\\.mod_amount", equals = 0 }
+reset = "\\1\\.pitch\\.mod_(source|range)"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.wave\\.mod_amount", equals = 0 }
+reset = "\\1\\.wave\\.mod_source"
+[[inaudible]]
+when = { id = "(s.\\.o.\\.filter.)\\.mod_amount", equals = 0 }
+reset = "\\1\\.mod_source"
+[[inaudible]]
+when = { id = "(s.\\.o.\\.level\\.(vol|pan)_mod)_amount", equals = 0 }
+reset = "\\1_source"
+[[inaudible]]
+when = { id = "(s.\\.o.\\.lfo\\.(depth|rate))_amount", equals = 0 }
+reset = "\\1_source"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.level\\.rolloff_mode", equals = 0 }
+reset = "\\1\\.level\\.rolloff_(key|slope)"
+
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.filter1\\.link", equals = 1 } # filter 2 then does as filter 1
+reset = "\\1\\.filter2\\.(cutoff|mod_source|mod_amount|key_track|track_break)"
+[[inaudible]]
+when = { id = "(s.\\.o.\\.filter.)\\.key_track", equals = 0 }
+reset = "\\1\\.track_break"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.pitch\\.glide_mode", equals = 0 }
+reset = "\\1\\.pitch\\.glide_time"
+
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.wave\\.shift_mode", equals = 0 }
+reset = "\\1\\.wave\\.shift"
+[[inaudible]]
+when = { id = "(s.\\.o.)\\.lfo\\.key_restart", equals = 0 }
+reset = "\\1\\.lfo\\.start_phase"
+
+[[loudness]]
+level = "(s.\\.o.)\\.level\\.volume"
+of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
+
+[weights]
+"s.\\.o.\\.wave\\.number" = 500 # one step is another wave altogether
+"s.\\.o.\\.(level|pitch|wave|filter.|lfo)\\.(.*_)?source" = 60
+"s.\\.o.\\.level\\.volume" = 8
+"s.\\.o.\\.filter1\\.cutoff" = 8
+"s.\\.o.\\.env3\\.attack" = 8
+"fx\\.effect" = 200
+"fx\\.variation" = 60
+"fx\\.reverb" = 30

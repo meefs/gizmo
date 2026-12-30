@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::banks::{self, Id, OWN_PRESETS, SaveTo};
 use crate::files::{Settings, Store};
+use crate::igfx;
 use crate::patch::{Patch, Target};
 
 /// Samples rendered between looks at the queues.
@@ -114,6 +115,11 @@ pub enum Control {
     Knob(usize, u16),
     /// Play a preset dump. It takes the place of the edited preset and is stored nowhere.
     Load(Arc<Vec<u8>>),
+    /// Play a generated patch, see [`igfx::dump`].
+    Random {
+        patch: Box<Patch>,
+        new: bool,
+    },
     Export(PathBuf),
     /// Save the preset with its edits to a bank, under a name.
     SaveTo(SaveTo, String),
@@ -310,6 +316,15 @@ impl Shared {
     pub fn restore(&self, project: Project) {
         self.view().restore = Some(project);
         self.send(Control::Restore);
+    }
+
+    /// Goes back to an earlier state. Only another preset dump interrupts the sound.
+    pub fn back_to(&self, project: Project) {
+        let same = self.view().sysex.as_deref() == project.sysex.as_ref();
+        match project.patch {
+            Some(patch) if same => self.apply(&patch),
+            _ => self.restore(project),
+        }
     }
 
     /// The state to save in a project.
@@ -851,6 +866,24 @@ impl Worker {
                 self.known = None;
                 self.publish();
                 self.shared.view().sysex = Some(sysex);
+            }
+            Control::Random { patch, new } => {
+                self.shared.view().pending.clear();
+                self.early = None;
+                silence(m, self.shared.base_channel.load(Relaxed));
+                self.out.advance(m, ms(30));
+                self.out.mute(true);
+                let dump = igfx::dump(m, &patch, new, &patch.name);
+                receive(m, &mut self.out, &dump.bytes);
+                settle(m, &mut self.out);
+                // What a dump does not carry, such as the arpeggiator of the sound before.
+                for (t, v) in patch.changes_from(&Patch::read(m)) {
+                    apply(m, &mut self.out, t, v);
+                }
+                self.out.mute(false);
+                self.known = None;
+                self.publish();
+                self.shared.view().sysex = Some(dump.bytes);
             }
             Control::Export(path) => {
                 // On a copy and beside the audio; this takes a few seconds of

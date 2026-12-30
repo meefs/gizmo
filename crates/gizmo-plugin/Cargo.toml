@@ -15,6 +15,7 @@ gizmo-core = { path = "../gizmo-core" }
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", features = ["assert_process_allocs"] }
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git" }
 zerosize-ui = { git = "https://github.com/zerosize-audio/ui.git", branch = "main" }
+zerosize-randomize = { git = "https://github.com/zerosize-audio/randomize.git", branch = "main", features = ["ui"] }
 rtrb = "0.3"
 crossbeam-queue = "0.3"
 serde = { version = "1", features = ["derive"] }
@@ -40,6 +41,7 @@ windows-sys = { version = "0.61", features = ["Win32_System_Threading"] }
 
 [dev-dependencies]
 png = "0.17"
+zerosize-randomize = { git = "https://github.com/zerosize-audio/randomize.git", branch = "main", features = ["dev"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # An OpenGL context without a window, for the pictures and the backdrop's test.

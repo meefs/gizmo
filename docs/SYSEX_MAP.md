@@ -59,6 +59,7 @@ wave's checksum.
 | What | Address |
 |---|---|
 | Edited sound s | RAM offset `0x2A380 + 0x1F4 * s`, name at +0x28, second oscillator at +0xB4 |
+| Effect bus of a whole sound | Sound +0x3D: 0 insert, 2 to 5, 0xFF = each oscillator's own |
 | Edited preset | RAM offset `0xDA20`, name at +8 |
 | Effect, variation, reverb | Preset +0x14A (code), +0x14C, +0x14D (signed, -1 = the preset's own) |
 | Effect mix | Preset +0x88, or +0x124 while a variation is chosen |
