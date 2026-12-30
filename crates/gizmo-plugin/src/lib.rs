@@ -12,6 +12,7 @@ pub mod patch;
 mod priority;
 pub mod resampler;
 pub mod scale;
+pub mod xmod;
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -20,12 +21,14 @@ use std::time::{Duration, Instant};
 
 use nih_plug::midi::MidiResult;
 use nih_plug::prelude::*;
+use zerosize_xmod::{Format, Studio};
 
-use crate::engine::{AUDIO_RING, DIALS, Engine, LEAD, MidiEvent, Shared, Status};
+use crate::engine::{AUDIO_RING, CHUNK, DIALS, Engine, LEAD, MidiEvent, Shared, Status};
 use crate::files::Store;
 use crate::output::Output;
 use crate::params::{GizmoParams, REST};
 use crate::resampler::{NATIVE_RATE, Resampler};
+use crate::xmod::Moment;
 
 pub struct Gizmo {
     params: Arc<GizmoParams>,
@@ -40,17 +43,20 @@ pub struct Gizmo {
     lead: usize,
     /// Dial positions last passed on.
     dials: [u8; DIALS],
+    studio: fn() -> Studio,
 }
 
 impl Default for Gizmo {
     fn default() -> Self {
-        Self::with_store(Store::default())
+        Self::new(Store::default(), zerosize_xmod_link::studio)
     }
 }
 
 impl Gizmo {
+    /// `studio` is where the other synths are; it is asked for when the host
+    /// starts the plugin.
     #[must_use]
-    pub fn with_store(store: Store) -> Self {
+    pub fn new(store: Store, studio: fn() -> Studio) -> Self {
         let shared = Shared::new(store);
         Self {
             params: Arc::new(GizmoParams::new(Arc::clone(&shared))),
@@ -62,6 +68,7 @@ impl Gizmo {
             ratio: 1.0,
             rate: NATIVE_RATE,
             dials: REST,
+            studio,
         }
     }
 
@@ -201,6 +208,14 @@ impl Plugin for Gizmo {
         self.shared.lead.store(lead as u32, Relaxed);
         context.set_latency_samples((lead as f64 / self.ratio).round() as u32);
 
+        let format = Format {
+            host_rate: rate,
+            engine_rate: NATIVE_RATE,
+            host_buffer: config.max_buffer_size.max(1) as usize,
+            engine_buffer: CHUNK,
+        };
+        self.shared.xmod.prepare(self.studio, format);
+
         if self.engine.is_none() {
             let settings = self.shared.store.settings();
             self.engine = Some(Engine::start(&self.shared, settings));
@@ -239,6 +254,8 @@ impl Plugin for Gizmo {
         // latency is the same.
         let base = shared.base_channel.load(Relaxed);
         let now = shared.consumed.load(Relaxed) + (self.lead - self.out.held()) as u64;
+        let moment = Moment::new(now, context.transport(), self.params.macros());
+        let _ = engine.moments.push(moment);
         while let Some(event) = context.next_event() {
             let at = now + (f64::from(event.timing()) * self.ratio) as u64;
             if let Some((mut data, len)) = to_midi(event) {

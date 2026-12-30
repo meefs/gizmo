@@ -20,20 +20,23 @@ use gizmo_core::machine::{Machine, SAMPLE_RATE};
 use gizmo_core::panel::Led;
 use gizmo_core::params::{self, EDIT_MS, preset};
 use gizmo_core::rom_set;
-use gizmo_core::settings::{BASE_CHANNEL, SETTINGS};
+use gizmo_core::settings::{self, BASE_CHANNEL, SETTINGS};
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 
 use crate::banks::{self, Id, OWN_PRESETS, SaveTo};
 use crate::files::{Settings, Store};
 use crate::patch::{Patch, Target};
+use crate::xmod::{Moment, Patched, Renderer, Seat};
 
 /// Samples rendered between looks at the queues.
-const CHUNK: usize = 32;
+pub(crate) const CHUNK: usize = 32;
 /// Least amount of audio kept ready, about 12 ms.
 pub const LEAD: usize = 512;
 pub const AUDIO_RING: usize = 16_384;
 const MIDI_RING: usize = 2048;
+/// Host blocks that the clock may be ahead of the worker.
+const MOMENTS: usize = 256;
 /// Pending edits from which the instrument is muted and run at full speed.
 const BULK: usize = 24;
 /// Time from a program change until the edit buffer can be trusted.
@@ -217,6 +220,8 @@ pub struct Shared {
     view: Mutex<View>,
     worker: OnceLock<Thread>,
     pub store: Store,
+    /// The synth's place among the others.
+    pub xmod: Seat,
 }
 
 impl Shared {
@@ -244,6 +249,7 @@ impl Shared {
             view: Mutex::default(),
             worker: OnceLock::new(),
             store,
+            xmod: Seat::default(),
         })
     }
 
@@ -355,6 +361,8 @@ pub struct Engine {
     pub audio: Consumer<[f32; 2]>,
     pub midi: Producer<MidiEvent>,
     pub input: Producer<[f32; 2]>,
+    /// Where the song is, once for each host block.
+    pub moments: Producer<Moment>,
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
     /// How long this block may wait for samples.
@@ -372,6 +380,7 @@ impl Engine {
         let (to_host, audio) = RingBuffer::new(AUDIO_RING);
         let (midi, from_host) = RingBuffer::new(MIDI_RING);
         let (input, line_in) = RingBuffer::new(AUDIO_RING);
+        let (moments, song) = RingBuffer::new(MOMENTS);
         shared.stop.store(false, Release);
         shared.set_status(Status::Booting);
         shared.dac.store(settings.dac, Relaxed);
@@ -384,13 +393,14 @@ impl Engine {
                 if !own.offline.load(Relaxed) {
                     crate::priority::raise();
                 }
-                Worker::new(own, to_host, from_host, line_in).run();
+                Worker::new(own, to_host, from_host, line_in, song).run();
             })
             .expect("the system can start a thread");
         Self {
             audio,
             midi,
             input,
+            moments,
             shared: Arc::clone(shared),
             thread: Some(thread),
             patience: None,
@@ -477,7 +487,7 @@ impl Drop for Engine {
 }
 
 struct Worker {
-    machine: Option<Machine>,
+    machine: Option<Patched>,
     out: Output,
     shared: Arc<Shared>,
     /// Preset the reference copy was taken from.
@@ -496,6 +506,8 @@ struct Output {
     audio: Producer<[f32; 2]>,
     midi: Consumer<MidiEvent>,
     line_in: Consumer<[f32; 2]>,
+    song: Consumer<Moment>,
+    xmod: Renderer,
     /// Samples handed to the audio thread, and samples rendered in all.
     produced: u64,
     clock: u64,
@@ -534,33 +546,50 @@ impl Output {
         }
     }
 
-    fn deliver(&mut self, m: &mut Machine) {
+    fn deliver(&mut self, m: &mut Patched) {
+        let end = self.produced + CHUNK as u64;
+        while self.song.peek().is_ok_and(|moment| moment.frame < end) {
+            self.xmod.moment = self.song.pop().unwrap_or_default();
+        }
         while let Ok(e) = self.midi.peek().copied()
-            && e.at < self.produced + CHUNK as u64
+            && e.at < end
         {
             let _ = self.midi.pop();
             let base = self.shared.base_channel.load(Relaxed);
             self.chosen |= e.data[0] == 0xC0 | base;
+            if e.data[0] == 0xB0 | base && e.data[1] == 7 {
+                m.volume = f32::from(e.data[2]) / 127.0;
+            }
+            self.xmod.midi(e.data);
             m.midi(&e.data[..usize::from(e.len)]);
         }
         let turned = self.shared.turned.swap(0, Acquire);
         for n in (0..DIALS).filter(|n| turned >> n & 1 != 0) {
             let v = self.shared.dials[n].load(Relaxed);
+            let position = f32::from(v) / 127.0;
+            if let Some(knob) = m.knobs.get_mut(n) {
+                *knob = position;
+            }
             match DIAL_KNOBS.get(n) {
                 // Centred at 64, like the real pots.
                 Some(&knob) => m.knob(knob, u16::from(v) * 8 + u16::from(v / 18)),
-                None => m.midi(&[0xB0 | self.shared.base_channel.load(Relaxed), 7, v]),
+                None => {
+                    m.volume = position;
+                    m.midi(&[0xB0 | self.shared.base_channel.load(Relaxed), 7, v]);
+                }
             }
         }
     }
 
     /// Plays the instrument for `n` samples.
-    fn advance(&mut self, m: &mut Machine, n: usize) {
+    fn advance(&mut self, m: &mut Patched, n: usize) {
         let mut left = n;
         while left > 0 && !self.stopping() {
             let len = left.min(CHUNK);
             let audible = !self.muted && self.room();
-            let mut block = [[0.0; 2]; CHUNK];
+            self.xmod.follow(&self.shared.xmod);
+            let [mut l, mut r] = [[0.0; CHUNK]; 2];
+            let [l, r] = [&mut l[..len], &mut r[..len]];
             if audible {
                 self.deliver(m);
                 // Drop what piled up while nobody listened.
@@ -568,18 +597,22 @@ impl Output {
                 for _ in 0..spare {
                     let _ = self.line_in.pop();
                 }
-                for x in &mut block[..len] {
-                    *x = self.line_in.pop().unwrap_or_default();
-                }
+                let input = (0..len).map(|_| self.line_in.pop().unwrap_or_default());
+                m.input.extend(input);
             }
             let start = Instant::now();
-            m.render(&mut block[..len]);
+            if audible {
+                self.xmod.render(m, self.produced, [&mut *l, &mut *r]);
+            } else {
+                // Time that nobody hears is not the others' time either.
+                m.skip(len);
+            }
             self.busy += start.elapsed();
             self.rendered += len as u64;
             self.clock += len as u64;
             if audible {
-                for x in &block[..len] {
-                    let _ = self.audio.push(*x);
+                for (l, r) in l.iter().zip(r) {
+                    let _ = self.audio.push([*l, *r]);
                 }
                 self.produced += len as u64;
             }
@@ -607,6 +640,7 @@ impl Worker {
         audio: Producer<[f32; 2]>,
         midi: Consumer<MidiEvent>,
         line_in: Consumer<[f32; 2]>,
+        song: Consumer<Moment>,
     ) -> Self {
         let produced = shared.consumed.load(Acquire);
         Self {
@@ -616,6 +650,8 @@ impl Worker {
                 audio,
                 midi,
                 line_in,
+                song,
+                xmod: Renderer::default(),
                 produced,
                 clock: 0,
                 muted: false,
@@ -636,6 +672,8 @@ impl Worker {
     fn run(mut self) {
         let mut used = Instant::now();
         while !self.out.stopping() {
+            // Also while there is no instrument yet.
+            self.out.xmod.follow(&self.shared.xmod);
             if let Some(c) = self.shared.control.pop() {
                 self.control(c);
                 used = Instant::now();
@@ -658,7 +696,7 @@ impl Worker {
                 }
             }
             if self.shared.flush.swap(false, AcqRel) {
-                silence(m, self.shared.base_channel.load(Relaxed));
+                silence(m, &mut self.out);
             }
             // The editor may hold this and be interrupted; the sound goes on.
             let (edit, waiting) = if let Ok(mut view) = self.shared.view.try_lock() {
@@ -675,7 +713,7 @@ impl Worker {
             };
             if let Some((t, v)) = edit {
                 if waiting > BULK && !self.out.muted {
-                    silence(m, self.shared.base_channel.load(Relaxed));
+                    silence(m, &mut self.out);
                     self.out.mute(true);
                 }
                 apply(m, &mut self.out, t, v);
@@ -726,7 +764,7 @@ impl Worker {
             view.message = images.warning;
             view.pending.clear();
         }
-        self.machine = Some(m);
+        self.machine = Some(m.into());
         self.early = None;
         (self.known, self.names_stale) = (None, true);
         s.turned.fetch_or(s.away.load(Relaxed), Relaxed);
@@ -743,7 +781,7 @@ impl Worker {
         let (Some(m), Some((to, name))) = (&self.machine, self.save.take()) else {
             return;
         };
-        let (mut copy, shared) = (m.clone(), Arc::clone(&self.shared));
+        let (mut copy, shared) = (Machine::clone(m), Arc::clone(&self.shared));
         let before = Patch::read(&copy);
         thread::spawn(move || {
             // The last edits may still be on their way in.
@@ -779,7 +817,7 @@ impl Worker {
             return;
         };
         self.out.mute(true);
-        silence(m, self.shared.base_channel.load(Relaxed));
+        silence(m, &mut self.out);
         self.early = None;
         settle(m, &mut self.out);
         if let Some(patch) = &project.patch {
@@ -834,16 +872,23 @@ impl Worker {
                 } else {
                     3
                 };
+                self.out.xmod.midi(bytes);
                 m.midi(&bytes[..len]);
             }
             Control::Button(n, down) => m.button(n, down),
-            Control::Knob(n, position) => m.knob(n, position),
+            Control::Knob(n, position) => {
+                let own = DIAL_KNOBS.iter().position(|&knob| knob == n);
+                if let Some(knob) = own.and_then(|i| m.knobs.get_mut(i)) {
+                    *knob = (f32::from(position) / 1023.0).min(1.0);
+                }
+                m.knob(n, position);
+            }
             Control::Load(sysex) => {
                 self.shared.view().pending.clear();
                 self.early = None;
                 // MIDI would take over a second for it. So the notes end, and the
                 // instrument takes it in at full speed while nothing is heard.
-                silence(m, self.shared.base_channel.load(Relaxed));
+                silence(m, &mut self.out);
                 self.out.advance(m, ms(30));
                 self.out.mute(true);
                 receive(m, &mut self.out, &sysex);
@@ -855,7 +900,7 @@ impl Worker {
             Control::Export(path) => {
                 // On a copy and beside the audio; this takes a few seconds of
                 // the instrument's time.
-                let (copy, shared) = (m.clone(), Arc::clone(&self.shared));
+                let (copy, shared) = (Machine::clone(m), Arc::clone(&self.shared));
                 thread::spawn(move || {
                     shared.say(match copy.export() {
                         Some(sysex) => match fs::write(&path, sysex) {
@@ -870,7 +915,7 @@ impl Worker {
             Control::SaveTo(to, name) => self.save = Some((to, name)),
             Control::ExportBank(bank, path) => {
                 let base = self.shared.base_channel.load(Relaxed);
-                let (copy, shared) = (m.clone(), Arc::clone(&self.shared));
+                let (copy, shared) = (Machine::clone(m), Arc::clone(&self.shared));
                 shared.say("Writing the bank...");
                 thread::spawn(move || {
                     shared.say(match export_bank(&copy, base, bank) {
@@ -900,7 +945,7 @@ impl Worker {
             }
             Control::Panic => {
                 while self.out.midi.pop().is_ok() {}
-                silence(m, self.shared.base_channel.load(Relaxed));
+                silence(m, &mut self.out);
             }
         }
     }
@@ -947,22 +992,24 @@ impl Worker {
 }
 
 /// Sustain off, all sound off, all notes off, on every channel in use.
-fn silence(m: &mut Machine, base: u8) {
+fn silence(m: &mut Patched, out: &mut Output) {
+    let base = out.shared.base_channel.load(Relaxed);
     for channel in (0..4).map(|n| (base + n) & 15) {
         for cc in [64, 120, 123] {
+            out.xmod.midi([0xB0 | channel, cc, 0]);
             m.midi(&[0xB0 | channel, cc, 0]);
         }
     }
 }
 
-fn load(m: &mut Machine, out: &mut Output, preset: usize) {
+fn load(m: &mut Patched, out: &mut Output, preset: usize) {
     let base = out.shared.base_channel.load(Relaxed);
     m.midi(&[0xC0 | base, (preset % params::PRESETS) as u8]);
     out.advance(m, LOADED);
 }
 
 /// Waits until the instrument can take another effect.
-fn settle(m: &mut Machine, out: &mut Output) {
+fn settle(m: &mut Patched, out: &mut Output) {
     for _ in 0..ms(1500) / CHUNK {
         if m.takes_effects() {
             break;
@@ -971,7 +1018,7 @@ fn settle(m: &mut Machine, out: &mut Output) {
     }
 }
 
-fn receive(m: &mut Machine, out: &mut Output, sysex: &[u8]) {
+fn receive(m: &mut Patched, out: &mut Output, sysex: &[u8]) {
     settle(m, out);
     // The instrument only takes what is addressed to its own SysEx ID.
     let id = SETTINGS.iter().find(|s| s.name == "SysEx ID");
@@ -1014,13 +1061,13 @@ fn export_bank(m: &Machine, base: u8, bank: u8) -> Option<Vec<u8>> {
 }
 
 /// Makes one edit the way the instrument allows and waits until it is in.
-fn apply(m: &mut Machine, out: &mut Output, t: Target, value: i16) {
+fn apply(m: &mut Patched, out: &mut Output, t: Target, value: i16) {
     let edit = ms(EDIT_MS);
     for _ in 0..3 {
         match t {
             Target::Setting(i) => {
                 let setting = &SETTINGS[usize::from(i)];
-                m.set(setting, value, &mut |m, n| out.advance(m, n));
+                settings::set(m, setting, value, &mut |m, n| out.advance(m, n));
                 return;
             }
             Target::Enable(s) => {

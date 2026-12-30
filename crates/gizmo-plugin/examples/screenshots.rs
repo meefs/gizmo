@@ -24,7 +24,9 @@ use gizmo_plugin::editor::{Headless, Page};
 use gizmo_plugin::engine::{Control, Engine, Shared, Status};
 use gizmo_plugin::files::Store;
 use gizmo_plugin::params::{DESIGN, GizmoParams, WINDOW};
+use gizmo_plugin::xmod::Seat;
 use painter::Painter;
+use zerosize_xmod::{Address, Format, Panel, Studio};
 
 /// Pixels per point of the display the pictures stand for.
 const PPP: f32 = 2.0;
@@ -62,6 +64,33 @@ fn picture(ui: &mut Headless, painter: &mut Painter) -> Image {
     let shapes = ui.ctx().tessellate(out.shapes, ppp);
     let rgb = painter.paint(&shapes, ppp);
     Image { w, h, rgb }
+}
+
+/// Another synth for the XMOD page, whose filters follow this one's LFO.
+fn connect(shared: &Shared) -> Seat {
+    let studio = Studio::loopback();
+    let format = Format {
+        host_rate: 48_000.0,
+        engine_rate: 44_100.0,
+        host_buffer: 512,
+        engine_buffer: 32,
+    };
+    let other = Seat::default();
+    let [here, there] = [&shared.xmod, &other].map(|seat| {
+        seat.prepare(|| studio.clone(), format);
+        seat.panel().expect("a place in the studio")
+    });
+    there.tick();
+    here.tick();
+    let port = |panel: &Panel, port: &str| Address {
+        instance: panel.id(),
+        port: port.into(),
+    };
+    let route = (port(&here, "s1o1.lfo"), port(&there, "all.cutoff"));
+    here.connect(route.0, route.1, 2.5).expect("a route");
+    // It belongs to the synth that it moves, which hears of it first.
+    [&here, &there, &here].into_iter().for_each(Panel::tick);
+    other
 }
 
 fn main() {
@@ -110,12 +139,15 @@ fn main() {
             shared.send(Control::Midi([0x90, note, 110]));
         }
         play(1.0);
+        let neighbour = connect(&shared);
+        play(0.3);
         for (page, name) in Page::ALL.into_iter().zip(Page::LABELS) {
             play(0.05);
             ui.show(page);
             let file = format!("{}.png", name.to_lowercase());
             picture(&mut ui, &mut painter).save(&out.join(file));
         }
+        drop(neighbour);
     }
     drop(ui);
     drop(engine);

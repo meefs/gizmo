@@ -1,4 +1,4 @@
-//! The editor: thirteen pages on a 1280 x 960 canvas, built on `zerosize-ui`.
+//! The editor: fourteen pages on a 1280 x 960 canvas, built on `zerosize-ui`.
 //!
 //! The editor owns no sound state. Every frame it copies what the worker
 //! published, and every change goes back as a request to the instrument.
@@ -50,6 +50,7 @@ pub enum Page {
     Mix,
     Fx,
     Arp,
+    Xmod,
     System,
     Analyzer,
     Rom,
@@ -57,7 +58,7 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Home,
         Self::Presets,
         Self::Wave,
@@ -67,14 +68,15 @@ impl Page {
         Self::Mix,
         Self::Fx,
         Self::Arp,
+        Self::Xmod,
         Self::System,
         Self::Analyzer,
         Self::Rom,
         Self::Setup,
     ];
-    pub const LABELS: [&'static str; 13] = [
-        "HOME", "PRESETS", "WAVE", "FILTER", "ENV", "MOD", "MIX", "FX", "ARP", "PANEL", "ANALYZER",
-        "ROM", "SETUP",
+    pub const LABELS: [&'static str; 14] = [
+        "HOME", "PRESETS", "WAVE", "FILTER", "ENV", "MOD", "MIX", "FX", "ARP", "XMOD", "PANEL",
+        "ANALYZER", "ROM", "SETUP",
     ];
 
     const fn view(self) -> BgView {
@@ -87,7 +89,8 @@ impl Page {
             Self::Mix => BgView::MIX,
             Self::Fx | Self::System => BgView::EFFECTS,
             Self::Arp => BgView::ARP,
-            Self::Analyzer => BgView::ANALYZER,
+            // Cables go in at the back.
+            Self::Xmod | Self::Analyzer => BgView::ANALYZER,
             Self::Rom => BgView::ROM,
             Self::Setup => BgView::SETUP,
         }
@@ -307,7 +310,9 @@ impl Gui {
         let program = format!("P{}", self.browser.label().1);
         let voices = self.shared.voices.load(Relaxed).to_string();
         let color = if running { SKIN.ink_2() } else { SKIN.accent };
-        let header = Header::new("GIZMO").status(&status).status_color(color);
+        // That page's readouts and buttons fill the header.
+        let status = if self.page == Page::Xmod { "" } else { &status };
+        let header = Header::new("GIZMO").status(status).status_color(color);
         let mut fx = running
             && (self.patch.get(Target::Setting(FX_MIX as u8)) > 0
                 || self.patch.get(Target::Setting(REVERB_MIX as u8)) > 0);
@@ -318,10 +323,16 @@ impl Gui {
             header.show(
                 ui,
                 |ui| {
+                    if self.page == Page::Xmod {
+                        return self.shared.xmod.readouts(ui);
+                    }
                     ui.add(Readout::new("PROG", if running { &program } else { "--" }));
                     ui.add(Readout::new("VOICES", if running { &voices } else { "--" }));
                 },
                 |ui| {
+                    if self.page == Page::Xmod {
+                        return self.shared.xmod.tools(ui);
+                    }
                     panic = ui.add(Button::new("PANIC")).clicked();
                     ui.add(Capsule::new(&mut fx, "FX RACK"));
                     ui.add(Capsule::new(&mut audition, "AUDITION"));
@@ -354,6 +365,15 @@ impl Gui {
         }
     }
 
+    /// Modulation between this synth and all others on this computer.
+    fn xmod(&self, ui: &mut Ui) {
+        let rect = metrics::content_rect(ui.max_rect());
+        if !self.shared.xmod.show(ui, rect) {
+            let text = Label::sub("XMOD starts when the host starts the synth.");
+            at(ui, rect, |ui| ui.add(text));
+        }
+    }
+
     fn frame(&mut self, ctx: &egui::Context, setter: Option<&ParamSetter>) {
         self.sync();
         self.poll_dialog(ctx);
@@ -374,7 +394,10 @@ impl Gui {
                 let index = self.page as usize;
                 let _ = zerosize_ui::faceplate_with(ui, index, &mut [&mut self.bg]);
                 self.header(ui);
-                let files = matches!(self.page, Page::Rom | Page::Setup | Page::Analyzer);
+                let files = matches!(
+                    self.page,
+                    Page::Rom | Page::Setup | Page::Analyzer | Page::Xmod
+                );
                 match self.page {
                     _ if !files && !self.ready() => self.onboarding(ui),
                     Page::Home => self.home(ui, setter),
@@ -386,6 +409,7 @@ impl Gui {
                     Page::Mix => self.mix(ui),
                     Page::Fx => self.effects(ui),
                     Page::Arp => self.arp(ui),
+                    Page::Xmod => self.xmod(ui),
                     Page::System => self.system(ui),
                     Page::Analyzer => {
                         let plate = metrics::plate_rect(ui.max_rect());

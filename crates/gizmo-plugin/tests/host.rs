@@ -13,6 +13,7 @@ use gizmo_plugin::Gizmo;
 use gizmo_plugin::engine::Status;
 use gizmo_plugin::files::{Settings, Store};
 use nih_plug::prelude::*;
+use zerosize_xmod::Studio;
 
 /// Counts what this thread asks for while `WATCH` is on.
 struct Counting;
@@ -45,10 +46,20 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-#[derive(Default)]
 struct Host {
     events: VecDeque<NoteEvent<()>>,
     latency: Cell<u32>,
+    transport: Transport,
+}
+
+impl Default for Host {
+    fn default() -> Self {
+        Self {
+            events: VecDeque::new(),
+            latency: Cell::new(0),
+            transport: Transport::new(48_000.0),
+        }
+    }
 }
 
 impl InitContext<Gizmo> for Host {
@@ -69,7 +80,7 @@ impl ProcessContext<Gizmo> for Host {
     fn execute_background(&self, (): ()) {}
     fn execute_gui(&self, (): ()) {}
     fn transport(&self) -> &Transport {
-        unimplemented!("Gizmo does not use the transport")
+        &self.transport
     }
     fn next_event(&mut self) -> Option<NoteEvent<()>> {
         self.events.pop_front()
@@ -122,7 +133,7 @@ fn start_at(
     let store = Store::at(folder.clone());
     store.import_os(&os).unwrap();
     store.save_settings(&settings).unwrap();
-    let mut gizmo = Gizmo::with_store(store);
+    let mut gizmo = Gizmo::new(store, Studio::loopback);
     let mut host = Host::default();
     let config = BufferConfig {
         sample_rate,

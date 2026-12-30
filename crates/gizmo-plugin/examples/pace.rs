@@ -13,11 +13,22 @@ use std::time::{Duration, Instant};
 use gizmo_plugin::Gizmo;
 use gizmo_plugin::files::Store;
 use nih_plug::prelude::*;
+use zerosize_xmod::Studio;
 
-#[derive(Default)]
 struct Host {
     events: VecDeque<NoteEvent<()>>,
     latency: Cell<u32>,
+    transport: Transport,
+}
+
+impl Default for Host {
+    fn default() -> Self {
+        Self {
+            events: VecDeque::new(),
+            latency: Cell::new(0),
+            transport: Transport::new(48_000.0),
+        }
+    }
 }
 
 impl InitContext<Gizmo> for Host {
@@ -38,7 +49,7 @@ impl ProcessContext<Gizmo> for Host {
     fn execute_background(&self, (): ()) {}
     fn execute_gui(&self, (): ()) {}
     fn transport(&self) -> &Transport {
-        unimplemented!("Gizmo does not use the transport")
+        &self.transport
     }
     fn next_event(&mut self) -> Option<NoteEvent<()>> {
         self.events.pop_front()
@@ -88,7 +99,7 @@ fn main() {
         (256, 2),
         (256, 4),
     ] {
-        let mut gizmo = Gizmo::with_store(store.clone());
+        let mut gizmo = Gizmo::new(store.clone(), Studio::loopback);
         let mut host = Host::default();
         let config = BufferConfig {
             sample_rate: 48_000.0,

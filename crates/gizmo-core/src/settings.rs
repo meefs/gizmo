@@ -7,6 +7,8 @@
 //! Addresses were found by pressing the buttons and watching which byte moved
 //! with the display.
 
+use std::borrow::BorrowMut;
+
 use crate::machine::Machine;
 use crate::panel::Led;
 
@@ -408,13 +410,96 @@ impl Setting {
     }
 }
 
-type Advance<'a> = dyn FnMut(&mut Machine, usize) + 'a;
-
-fn press(m: &mut Machine, advance: &mut Advance, button: u8, rest: usize) {
-    m.button(button, true);
+fn press<M: BorrowMut<Machine>>(
+    m: &mut M,
+    advance: &mut dyn FnMut(&mut M, usize),
+    button: u8,
+    rest: usize,
+) {
+    m.borrow_mut().button(button, true);
     advance(m, PRESS);
-    m.button(button, false);
+    m.borrow_mut().button(button, false);
     advance(m, rest);
+}
+
+/// As [`Machine::set`], for something that carries the instrument with it.
+pub fn set<M: BorrowMut<Machine>>(
+    m: &mut M,
+    s: &Setting,
+    value: i16,
+    advance: &mut dyn FnMut(&mut M, usize),
+) -> bool {
+    let value = value.clamp(s.min, s.max);
+    if m.borrow().setting(s) == value {
+        return true;
+    }
+    let (down, up) = match s.reach {
+        Reach::Toggle(b) => {
+            press(m, advance, b, SETTLE);
+            return m.borrow().setting(s) == value;
+        }
+        Reach::Mix(b) => {
+            press(m, advance, b, SETTLE);
+            // A knob that has not moved says nothing, so move it twice.
+            for v in [value ^ 64, value] {
+                m.borrow_mut().knob(MIX_KNOB, (v * 8 + 4) as u16);
+                advance(m, SETTLE);
+            }
+            return m.borrow().setting(s) == value;
+        }
+        Reach::Direct(TEMPO_BUTTON) => {
+            // Holding Tempo turns the Value knob into a tempo dial.
+            m.borrow_mut().button(TEMPO_BUTTON, true);
+            advance(m, SETTLE);
+            m.borrow_mut()
+                .knob(VALUE_KNOB, (i32::from(value - s.min) * 1024 / 296) as u16);
+            advance(m, SETTLE);
+            m.borrow_mut().button(TEMPO_BUTTON, false);
+            advance(m, SETTLE);
+            (NO, YES)
+        }
+        Reach::Direct(b) => {
+            press(m, advance, b, SETTLE);
+            (NO, YES)
+        }
+        Reach::Steps(b, down, up) => {
+            press(m, advance, b, SETTLE);
+            (down, up)
+        }
+        Reach::Menu(b, name) => {
+            let found = (0..24).any(|_| {
+                press(m, advance, b, SETTLE);
+                m.borrow().panel.text() == name
+            });
+            if !found {
+                return false;
+            }
+            (NO, YES)
+        }
+    };
+    for _ in 0..2 {
+        // The first press may only bring up the value; watch what it does.
+        let mut stuck = 0;
+        while m.borrow().shown(s) != value && stuck < 4 {
+            let from = m.borrow().shown(s);
+            let steps = (value - from).unsigned_abs().min(8);
+            for _ in 0..steps {
+                press(m, advance, if value < from { down } else { up }, PRESS);
+            }
+            advance(m, SETTLE);
+            stuck = if m.borrow().shown(s) == from {
+                stuck + 1
+            } else {
+                0
+            };
+        }
+    }
+    let mut waited = 0;
+    while m.borrow().setting(s) != value && m.borrow().shown(s) == value && waited < TAKEN {
+        advance(m, LOOK);
+        waited += LOOK;
+    }
+    m.borrow().setting(s) == value
 }
 
 impl Machine {
@@ -456,72 +541,12 @@ impl Machine {
 
     /// Works the panel until a setting reads `value`, running the instrument
     /// through `advance`. Returns whether it got there.
-    pub fn set(&mut self, s: &Setting, value: i16, advance: &mut Advance) -> bool {
-        let value = value.clamp(s.min, s.max);
-        if self.setting(s) == value {
-            return true;
-        }
-        let (down, up) = match s.reach {
-            Reach::Toggle(b) => {
-                press(self, advance, b, SETTLE);
-                return self.setting(s) == value;
-            }
-            Reach::Mix(b) => {
-                press(self, advance, b, SETTLE);
-                // A knob that has not moved says nothing, so move it twice.
-                for v in [value ^ 64, value] {
-                    self.knob(MIX_KNOB, (v * 8 + 4) as u16);
-                    advance(self, SETTLE);
-                }
-                return self.setting(s) == value;
-            }
-            Reach::Direct(TEMPO_BUTTON) => {
-                // Holding Tempo turns the Value knob into a tempo dial.
-                self.button(TEMPO_BUTTON, true);
-                advance(self, SETTLE);
-                self.knob(VALUE_KNOB, (i32::from(value - s.min) * 1024 / 296) as u16);
-                advance(self, SETTLE);
-                self.button(TEMPO_BUTTON, false);
-                advance(self, SETTLE);
-                (NO, YES)
-            }
-            Reach::Direct(b) => {
-                press(self, advance, b, SETTLE);
-                (NO, YES)
-            }
-            Reach::Steps(b, down, up) => {
-                press(self, advance, b, SETTLE);
-                (down, up)
-            }
-            Reach::Menu(b, name) => {
-                let found = (0..24).any(|_| {
-                    press(self, advance, b, SETTLE);
-                    self.panel.text() == name
-                });
-                if !found {
-                    return false;
-                }
-                (NO, YES)
-            }
-        };
-        for _ in 0..2 {
-            // The first press may only bring up the value; watch what it does.
-            let mut stuck = 0;
-            while self.shown(s) != value && stuck < 4 {
-                let from = self.shown(s);
-                let steps = (value - from).unsigned_abs().min(8);
-                for _ in 0..steps {
-                    press(self, advance, if value < from { down } else { up }, PRESS);
-                }
-                advance(self, SETTLE);
-                stuck = if self.shown(s) == from { stuck + 1 } else { 0 };
-            }
-        }
-        let mut waited = 0;
-        while self.setting(s) != value && self.shown(s) == value && waited < TAKEN {
-            advance(self, LOOK);
-            waited += LOOK;
-        }
-        self.setting(s) == value
+    pub fn set(
+        &mut self,
+        s: &Setting,
+        value: i16,
+        advance: &mut dyn FnMut(&mut Self, usize),
+    ) -> bool {
+        set(self, s, value, advance)
     }
 }
