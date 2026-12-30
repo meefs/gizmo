@@ -205,9 +205,13 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 [recipes.snare]
 "s1\\.on" = 1
 "s1\\.o.\\.level\\.oscillator" = 1
-"s1\\.o1\\.wave\\.number" = 3
-"s1\\.o1\\.pitch\\.semitone" = [-30, -8]
-"s1\\.o2\\.pitch\\.semitone" = [-14, 0]
+"s1\\.o1\\.wave\\.number" = [45, 50] # noise, 49 above all
+"s1\\.o1\\.pitch\\.semitone" = [6, 34]
+"s1\\.o2\\.wave\\.number" = 3 # the body
+"s1\\.o2\\.pitch\\.semitone" = [-28, -9]
+"s1\\.o.\\.pitch\\.(lfo|mod)_amount" = 0
+"s1\\.o.\\.level\\.fx_bus" = 5
+"s1\\.o.\\.filter1\\.cutoff" = [90, 127]
 "s1\\.o.\\.pitch\\.key_track" = 0
 "s1\\.o.\\.level\\.volume" = [2, 14]
 "s1\\.o.\\.env3\\.(attack|sustain|level_3)" = 0
@@ -263,3 +267,9 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 [gates.kick] # this synth can hit hard, and lets a drum play the same on every key
 loud = [-15, 0]
 key_shift = [0, 1.5]
+
+[kinds.snare] # or the search ends in copies of one
+brightness = [2500, 4000, 6000]
+length = [0.14, 0.22, 0.32]
+lowmid = [0.15, 0.35, 0.6]
+air = [0.15, 0.35]
