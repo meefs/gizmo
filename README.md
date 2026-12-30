@@ -83,6 +83,22 @@ ANALYZER shows the spectrum, levels and waveform of what the plugin puts out.
 
 ![The ANALYZER page](docs/screenshots/analyzer.png)
 
+### XMOD
+
+The XMOD page connects Gizmo to every other synth with [XMOD](https://github.com/zerosize-audio/mod) that runs on the same computer, also in another DAW, and to other instances of Gizmo. It shows them all, with everything that each one sends and takes.
+
+![The XMOD page](docs/screenshots/xmod.png)
+
+Press **+ ROUTE** to connect a source to a destination, up to audio rate. What arrives is added on its way into the sound chip, so the knobs, the preset and Ensoniq's OS know nothing of it, and without routes the sound is the same to the last bit.
+
+- **Gizmo sends** the LFO, the three envelopes, both noises and the audio of each of its eight oscillators, and also the knobs, wheels, pedals and pressure. Envelopes and LFOs are those of the oscillator's newest note. The OS moves them in steps of 12 to 25 ms, and it leaves out what the preset doesn't use, so an LFO that modulates nothing here is still for the others too.
+- **Gizmo takes** pitch, wave position, both cutoffs, resonance, level and pan for each oscillator, or for **ALL** together, and audio into its effects and its line input. Wave position moves waves with frames (Transwaves), frame by frame. Resonance needs one of the two resonant filter modes.
+- **Gizmo doesn't take** envelope times, LFO rates or the effect mix. The OS works them out by itself, and moving them would mean changing its memory or a chip's registers behind its back.
+
+Routes are saved with the project. Four macros, which your DAW can automate, are sources for all synths.
+
+### 3D background and converter
+
 Behind the pages a dim 3D model of the Fizmo turns to frame the controls each page is about. SETUP → 3D BACKGROUND turns it off, and then the plugin holds no 3D resources at all. The model is written in [Sculta](https://github.com/wrong-nebula/sculta), with the controls placed from photos of a real one.
 
 SETUP → DAC EMULATION adds the converter at the Fizmo's output: a slight ripple in its filter, and its noise and distortion 90 to 100 dB down. It is off at first, and the difference is subtle. The chip is an AKM; [what is known about it](docs/ARCHITECTURE.md#output-converter-dacrs) and what isn't is written down.
@@ -110,7 +126,7 @@ The vocoder presets need audio coming in, and Gizmo has a stereo sidechain input
 - The emulator has to run faster than real time. With all 48 voices and effects it does so about 10 times over on one core of a 2.1 GHz Xeon.
 - Latency is about 12 ms, or the host's buffer plus 3 ms if that is more. The plugin reports it to the host.
 - A program change keeps the OS busy for about a third of a second, so leave a gap before the next note.
-- The plugin makes no network requests.
+- The plugin makes no network requests. XMOD reaches other synths through shared memory on the same computer.
 
 ## Building
 
@@ -120,10 +136,10 @@ You need Rust 1.94 or newer.
 cargo xtask bundle gizmo-plugin --release    # target/bundled/Gizmo.{vst3,clap}, plus .component on macOS
 ```
 
-On Linux you also need the usual X11 and OpenGL headers:
+The build needs libclang. Apple's command line tools have it; on Windows install [LLVM](https://releases.llvm.org). On Linux you also need the usual X11 and OpenGL headers:
 
 ```sh
-sudo apt install libgl-dev libx11-xcb-dev libxcb-icccm4-dev libxcb-dri2-0-dev libxkbcommon-x11-dev libxcursor-dev libwayland-dev
+sudo apt install libclang-dev libgl-dev libx11-xcb-dev libxcb-icccm4-dev libxcb-dri2-0-dev libxkbcommon-x11-dev libxcursor-dev libwayland-dev
 ```
 
 Then copy the plugins to your plugin folders, `~/.vst3` and `~/.clap` on Linux. On macOS, `bundle-universal` builds for both kinds of Mac.

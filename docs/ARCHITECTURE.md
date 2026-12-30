@@ -395,11 +395,116 @@ that lost is put back in `tables.rs`, each step checked against the recorded not
   preset. The dump gets the chosen name and a new checksum, is added to the bank and is then
   loaded, unless the sound has been changed meanwhile.
 
+## XMOD (`patchbay.rs`, `gizmo-plugin/src/xmod.rs`)
+
+Modulation from and to other synths that run on the same computer, through the
+[zerosize-xmod](https://github.com/zerosize-audio/mod) SDK. It is an extra input of the
+emulated chips. An offset is added after a chip has read a value from its register, or to a
+signal on its way into a chip. The firmware is never bypassed, and no register and no byte of
+its memory is written. Tests compare the output without routes to the last bit, and the RAM
+after a storm of modulation with the edit buffer before it.
+
+### What can be moved
+
+All of it at audio rate. The pitch, wave, filter, level and pan of an oscillator reach every
+chip voice that plays it.
+
+| Destination | Where it is added | Unit |
+|---|---|---|
+| Pitch | The address step, for one sample | Semitones, at most ±120 |
+| Wave position | The address that is read from the wave ROM, by whole frames within the wave | 1 for all frames |
+| Cutoff 1, cutoff 2 | K1 and K2 as the filter uses them, as octaves of the corner | Octaves |
+| Resonance | The damping and input gain that follow from register 0x48, in filter modes 4 and 5 | 1 for the whole range |
+| Level | Left and right volume, times 1 + x, from silence to twice as loud | Factor |
+| Pan | Left and right volume, turned at constant power | 1 from one side to the other |
+| Effect inputs | The mix words from the OTTO48 to the ESP2, busses 0 and 2 to 5 | 1 is about a loud voice |
+| Line input | Serial port 0 of the ESP2 | Sample |
+
+Nothing reads bus 1, CHORUS: none of the 41 insert effects, and with three of them none of the
+reverbs and variations either. So it is not a destination.
+
+The Start and Shift parameters move a Transwave the same way, by frames. The zone in the flash
+says where the frames begin and how long they are.
+
+Between interrupts the chip skips the check for them, for as many periods as the fastest voice
+needs to get to the end of its loop. A raised pitch gets there sooner, so the periods are counted
+with the highest pitch that the block's cable has. The step is also kept within its 21-bit register.
+
+The filter has one path without cables, which is the one it always had, and one with them, both
+in SIMD. The state of a moved voice is held within its 18 bits.
+
+### What can be heard
+
+| Source | Where it is read | Rate |
+|---|---|---|
+| Each oscillator | After filter and volume, all its voices together | Audio |
+| LFO, envelopes 1 to 3, noise, smooth noise of each oscillator | Voice record of its newest note | The firmware's, below |
+| Wheel, pressure, pitch wheel, foot pedal, sustain, sostenuto, SYS 1 to 4 | Record of the part that played last | On change |
+| F, I, Z, M, O, volume | The control itself | On change |
+
+The firmware keeps one record of 0x16E bytes for each of the 48 chip voices, in the chip's order,
+from RAM `0x0BE16958`. A list of pointers to them is at `0x0BE08058`.
+
+| Offset | Field |
+|---:|---|
+| 0x04 | Pointer to the part, which has the controllers |
+| 0x08 | Pointer to the oscillator in the edit buffer: `0x0BE2A40C` + 0x1F4 · sound + 0xB4 · oscillator |
+| 0x18 | Pointer to the wave's zone in the flash |
+| 0x3E | Start of the wave in the ROM, in words |
+| 0x50 | Age, in steps of 50 ms |
+| 0x5A | Routine that updates the voice: `0x1C2B0` while it plays |
+| 0x8A | What the preset uses: bit 2 the LFO, 3 and 4 noise, 5 envelope 1, 6 envelope 2 |
+| 0xF6, 0xF8 | Noise, smooth noise |
+| 0xFE, 0x112, 0x126 | Envelopes 1 to 3 |
+| 0x13A | LFO |
+
+In a part, the wheel is at 0x01, the pedal at 0x04, sustain at 0x40, sostenuto at 0x42, SYS 1 to 4
+from 0x1B4, pressure at 0x1B8 and the pitch wheel at 0x1C4, with 0x4000 in the middle.
+
+How this is known:
+
+- **Envelopes:** 24 different sustain levels, one for each envelope of each oscillator, were read
+  back from the right records. A test repeats it.
+- **LFO:** the one of a single oscillator was set faster, and only its record turned faster.
+- **The firmware agrees:** its own modulation sources are functions in a table at `0xBE7D8`, and
+  they read exactly these fields.
+- **Controllers:** each was sent with a value of its own, and the values were found again.
+
+The firmware updates a voice every 12 ms, or up to 25 ms when all 48 play. It does not run a
+modulator that nothing in the preset listens to, and leaves the last value in its field. Bits in
+0x8A say so, and such a source rests at 0.
+
+Another version of the OS may keep its voices elsewhere. So a checksum of the seven instructions that read
+the fields and the list of pointers are checked first. If they differ, only the effect inputs and
+the line input work.
+
+### What is not shared
+
+Every parameter of the host, of an oscillator and of the panel is either a port or listed with
+the reason why not (`xmod/ports.rs`). The list of what exists comes from the plugin's own tables,
+so a new parameter without an entry fails a test. `xmod/ids.txt` holds the ids that projects store.
+
+- What the firmware computes in its own memory: envelope times, LFO rates, modulation amounts.
+- Effect Mix and Reverb Mix. They are constants in the ESP2's registers, without an input.
+- Choices, and what decides which notes play.
+
+### In the plugin
+
+The worker renders through the SDK in chunks of 32 samples, which is also the least delay between
+two synths. While it runs the instrument muted at full speed, to load a preset, nothing is
+exchanged. The synth's place among the others belongs to the plugin and not to the instrument, so it
+stays when the instrument restarts. `process()` sends the song position and the macros along with
+the sample they are due at.
+
 ## Speed
 
 `gizmo-bench --bench` holds all 48 voices with effects. On a 2.3 GHz Xeon,
 24 runs gave 8.5 to 13.9 times real time, median 12.4, and boot took about 65 ms. The
 project's target is 10. An earlier 2.1 GHz Xeon only just missed it, with a median of 9.9.
+
+Without routes, XMOD adds less than 0.1% to the instructions of that benchmark. With all 48 voices
+playing, one route to every cutoff takes about 17% more time, and five kinds of socket at once
+about 75%.
 
 The output converter takes 0.4% of a 2.1 GHz core at 44.1 and 48 kHz and 0.8% at 96 kHz, on the
 host's audio thread and not on the worker's. `gizmo-bench --bench --dac` runs both in one thread;
