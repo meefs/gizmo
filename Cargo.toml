@@ -19,6 +19,9 @@ panic = "unwind"
 [profile.dev]
 opt-level = 2
 
+[patch."https://github.com/RustAudio/baseview.git"]
+baseview = { path = "vendor/baseview" }
+
 [patch."https://github.com/BillyDM/egui-baseview.git"]
 egui-baseview = { path = "vendor/egui-baseview" }
 

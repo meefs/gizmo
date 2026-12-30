@@ -93,7 +93,7 @@ impl Gui {
         // Some systems refuse these in a file name.
         let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-") + ".syx";
         self.dialog.open(pick, move || {
-            let dialog = rfd::AsyncFileDialog::new();
+            let dialog = zerosize_dialog::AsyncFileDialog::new();
             match pick {
                 Pick::Os => one(dialog
                     .set_title("Fizmo operating system 1.10")
