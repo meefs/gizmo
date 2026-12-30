@@ -7,6 +7,7 @@ These non-negotiable rules govern every agent (Claude Code, Antigravity, and all
 - The unmodified manufacturer firmware MUST execute on the emulated CPU, write real hardware MMIO registers, and drive the emulated sound silicon (e.g., FM/PCM/additive/DSP ASICs + DAC path).
 - If a sound chip feature is undocumented, disassemble the firmware's driver routines and deduce exact register semantics, bit widths, clocks, and memory layouts. Do not bypass the firmware or synthesize audio from patch structs directly.
 - Every patch parameter edit from the UI MUST travel through the hardware's real communication path (MIDI SysEx / CC / panel scan / shared RAM protocol) so the running OS firmware itself updates the sound silicon.
+- **The one exception is XMOD**, modulation from other running synths. It is an extra input of the emulated chip, like a wire soldered to a pin: an offset is added after the chip has read a value from its own register, or to a signal on its way into a chip. It never bypasses the firmware and never writes to the firmware's memory or to a chip's registers, though it may read both. Without a route the output is bit-identical to an instrument that has no XMOD. What cannot be done within these limits is not shared.
 
 ## 2. Bring-Your-Own OS / ROM Legal Cleanliness
 - **ZERO copyrighted firmware, OS binaries, mask ROMs, EPROM dumps, factory SysEx banks, or vendor PDFs may EVER be committed to git or bundled into release plugin binaries.**
