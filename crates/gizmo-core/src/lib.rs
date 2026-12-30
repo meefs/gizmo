@@ -10,6 +10,7 @@ pub mod os_image;
 pub mod otto48;
 pub mod panel;
 pub mod params;
+pub mod patchbay;
 pub mod periph;
 pub mod rom_set;
 pub mod settings;

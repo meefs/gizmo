@@ -2,8 +2,9 @@
 
 use crate::cpu32::{Bus, Cpu};
 use crate::esp2::Esp2;
-use crate::otto48::{BUSSES, Otto48};
+use crate::otto48::{BUSSES, Moves, Otto48};
 use crate::panel::{Panel, button_message};
+use crate::patchbay::{self, Patchbay, Signals};
 use crate::periph::{CPU_HZ, Dma, Duart, MIDI, PANEL, Timer};
 
 pub const SAMPLE_RATE: u32 = 44_100;
@@ -39,6 +40,8 @@ pub struct Board {
     due: usize,
     /// Most periods that may be left unrendered; see [`Board::catch_up`].
     horizon: usize,
+    /// Cables from other synths, only during [`Machine::render_patched`].
+    patch: Option<Patchbay>,
     pub duart: Duart,
     pub timer: Timer,
     dma: Dma,
@@ -127,6 +130,9 @@ impl Board {
     /// them through their registers, and every register access catches up first;
     /// interrupts are covered by never deferring past the earliest possible one.
     fn catch_up(&mut self) {
+        if self.patch.is_some() {
+            return self.catch_up_patched();
+        }
         for frame in &mut self.block[self.done..self.done + self.due] {
             self.esp.ser_in[0] =
                 frame.map(|x| (x * FULL_SCALE).clamp(-FULL_SCALE, FULL_SCALE - 1.0) as i32);
@@ -151,6 +157,55 @@ impl Board {
         }
     }
 
+    /// As [`catch_up`](Self::catch_up), with cables. Without any it renders the
+    /// same bits.
+    fn catch_up_patched(&mut self) {
+        let Some(mut patch) = self.patch.take() else {
+            return;
+        };
+        patch.follow(&self.ram[..], &self.flash);
+        let (moved, mut moves) = (patch.moves_voices(), Moves::NONE);
+        let from = self.done;
+        for (n, frame) in self.block[from..from + self.due].iter_mut().enumerate() {
+            let at = from + n;
+            let line = patch.line_input(at);
+            self.esp.ser_in[0] = frame
+                .map(|x| ((x + line) * FULL_SCALE).clamp(-FULL_SCALE, FULL_SCALE - 1.0) as i32);
+            if moved {
+                patch.plug(at, &mut moves);
+                self.otto.sample_moved(&mut self.busses, &moves);
+            } else {
+                self.otto.sample(&mut self.busses);
+            }
+            if patch.listen {
+                patch.hear(at, &self.otto.played());
+            }
+            let mix = self.esp.mix.as_chunks_mut::<2>().0.iter_mut();
+            for (n, (out, bus)) in mix.zip(&self.busses).take(MIXED).enumerate() {
+                let cable = patch.bus_input(n, at);
+                *out =
+                    bus.map(|x| (x * BUS_GAIN + cable).clamp(-FULL_SCALE, FULL_SCALE - 1.0) as i32);
+            }
+            self.esp.sample();
+            *frame = self.esp.ser_out[1].map(|v| v as f32 / FULL_SCALE);
+        }
+        self.done += core::mem::take(&mut self.due);
+        self.patch = Some(patch);
+        if self.otto.irq() {
+            self.update_irq();
+        }
+    }
+
+    /// Sample periods until the next interrupt that a voice may raise.
+    fn quiet(&self) -> usize {
+        let raised = self.patch.as_ref().and_then(Patchbay::raised);
+        let periods = raised.map_or_else(
+            || self.otto.quiet_periods(),
+            |raised| self.otto.quiet_periods_at(raised),
+        );
+        periods.min(MAX_BLOCK as u64) as usize
+    }
+
     /// Brings the audio chips up to date before the CPU touches them.
     #[inline]
     fn sync(&mut self) {
@@ -166,7 +221,7 @@ impl Board {
         self.due += 1;
         if self.due >= self.horizon {
             self.catch_up();
-            self.horizon = self.otto.quiet_periods().min(MAX_BLOCK as u64) as usize;
+            self.horizon = self.quiet();
         }
     }
 
@@ -440,6 +495,7 @@ impl Machine {
                 done: 0,
                 due: 0,
                 horizon: 1,
+                patch: None,
                 duart: Duart::default(),
                 timer: Timer::default(),
                 dma: Dma::default(),
@@ -508,6 +564,44 @@ impl Machine {
             self.board.catch_up();
             part.copy_from_slice(&self.board.block);
         }
+    }
+
+    /// As [`render`](Self::render), with cables from other synths plugged into
+    /// the chips. They are out again when it returns, so a copy of the machine
+    /// never has any.
+    ///
+    /// # Panics
+    ///
+    /// If `audio` is longer than 512 samples.
+    pub fn render_patched(&mut self, audio: &mut [[f32; 2]], patch: &mut Patchbay) {
+        assert!(audio.len() <= MAX_BLOCK, "one block at a time");
+        let b = &mut self.board;
+        let mut plugged = core::mem::take(patch);
+        plugged.begin(&b.ram[..], &b.flash[..]);
+        b.patch = Some(plugged);
+        // A raised pitch may bring an interrupt sooner than was foreseen.
+        if b.patch.as_ref().and_then(Patchbay::raised).is_some() {
+            b.horizon = b.horizon.min(b.quiet());
+        }
+        self.render(audio);
+        *patch = self.board.patch.take().unwrap_or_default();
+    }
+
+    /// What the firmware's envelopes, LFOs and controllers are at now. All rest
+    /// at 0 if this is a firmware whose voices are in unknown places.
+    #[must_use]
+    pub fn signals(&self) -> Signals {
+        if self.knows_voices() {
+            patchbay::signals(&self.board.ram[..])
+        } else {
+            Signals::default()
+        }
+    }
+
+    /// Whether cables can reach the voices of this firmware.
+    #[must_use]
+    pub fn knows_voices(&self) -> bool {
+        patchbay::knows(&self.board.ram[..], &self.board.flash[..])
     }
 
     /// Advances one sample period with a silent input.

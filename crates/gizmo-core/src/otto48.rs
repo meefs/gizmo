@@ -7,6 +7,8 @@
 //! See `docs/ARCHITECTURE.md` for the evidence behind each inferred item; the
 //! resonant topology is the one behaviour that rests on inference.
 
+use crate::patchbay::Transwave;
+
 pub const VOICES: usize = 48;
 /// Internal wave ROM size in 16-bit words (4 MB).
 pub const ROM_WORDS: usize = 1 << 21;
@@ -110,6 +112,111 @@ struct Lanes {
     resonant: [u32; VOICES],
     lp3: [u32; VOICES],
     lp4: [u32; VOICES],
+    moved: Moved,
+}
+
+/// What cables add to each voice in one sample period, after its registers have
+/// been read. `None` leaves the value as the register has it.
+#[derive(Clone, Debug)]
+pub(crate) struct Moves {
+    /// Whether any cable ends at the voice.
+    pub moved: [bool; VOICES],
+    /// Factor on the address step.
+    pub step: [Option<f32>; VOICES],
+    /// Another place in the wave.
+    pub wave: [Option<(Transwave, f32)>; VOICES],
+    /// Factors on the corner frequencies that K1 and K2 set.
+    pub cutoff: [[Option<f32>; 2]; VOICES],
+    pub resonance: [Option<f32>; VOICES],
+    /// Factor on both volumes.
+    pub level: [Option<f32>; VOICES],
+    pub pan: [Option<f32>; VOICES],
+}
+
+impl Moves {
+    pub(crate) const NONE: Self = Self {
+        moved: [false; VOICES],
+        step: [None; VOICES],
+        wave: [None; VOICES],
+        cutoff: [[None; 2]; VOICES],
+        resonance: [None; VOICES],
+        level: [None; VOICES],
+        pan: [None; VOICES],
+    };
+}
+
+/// What the filter and the volumes work with where cables may have moved it.
+#[derive(Clone)]
+struct Moved {
+    k: [[f32; VOICES]; 2],
+    damp: [f32; VOICES],
+    res_gain: [f32; VOICES],
+    gain: [[f32; VOICES]; 2],
+    /// Voices that must stay within the width of the datapath.
+    limit: [u32; VOICES],
+}
+
+impl Moved {
+    const NONE: Self = Self {
+        k: [[0.0; VOICES]; 2],
+        damp: [0.0; VOICES],
+        res_gain: [0.0; VOICES],
+        gain: [[0.0; VOICES]; 2],
+        limit: [0; VOICES],
+    };
+}
+
+/// Highest value of the 12 bits of K1 and K2 that reach the multipliers.
+const K_MAX: f32 = 4095.0 / 4096.0;
+
+/// How K1 or K2 sets a corner frequency.
+#[derive(Clone, Copy)]
+enum Pole {
+    Low,
+    High,
+    Resonant,
+}
+
+/// Filter coefficient `k` for a corner `by` times as high.
+fn bend(k: f32, by: f32, pole: Pole) -> f32 {
+    let k = match pole {
+        // k = 1 - e^-w
+        Pole::Low => 1.0 - (1.0 - k).powf(by),
+        // 1/2 + k/2 = e^-w
+        Pole::High => 2.0 * (0.5 + 0.5 * k).powf(by) - 1.0,
+        // k = 2 sin(w/2), which is close to w up to the highest k
+        Pole::Resonant => k * by,
+    };
+    k.clamp(0.0, K_MAX)
+}
+
+/// Damping and input gain of a resonant pair, `by` of the range further.
+///
+/// The firmware sets both from one resonance value. This follows the values
+/// that it writes: damping falls to 0 along a curve, and above 70% the input
+/// gain falls from 1/2 to 1/4. Cables stop short of self-oscillation, unless
+/// the preset is there already.
+fn resonate(damp: f32, gain: f32, by: f32) -> (f32, f32) {
+    const WIDEST: f32 = 1.25;
+    const CURVE: f32 = 1.25;
+    const TOP: f32 = 0.92;
+    let from = 1.0 - (damp / WIDEST).clamp(0.0, 1.0).powf(1.0 / CURVE);
+    let to = (from + by).clamp(0.0, from.max(TOP));
+    let input = |r: f32| 0.5 - 0.25 * ((r - 0.7) * 10.0).clamp(0.0, 1.0);
+    (
+        WIDEST * (1.0 - to).powf(CURVE),
+        gain * input(to) / input(from),
+    )
+}
+
+/// Turns a stereo position by `by`, where 1 is a quarter turn, from one side to
+/// the other. The power stays the same.
+fn turn([left, right]: [f32; 2], by: f32) -> [f32; 2] {
+    use std::f32::consts::FRAC_PI_2;
+    let angle = (right.atan2(left) + by * FRAC_PI_2).clamp(0.0, FRAC_PI_2);
+    let (r, l) = angle.sin_cos();
+    let power = left.hypot(right);
+    [power * l, power * r]
 }
 
 const fn mask(on: bool) -> u32 {
@@ -147,6 +254,7 @@ impl Lanes {
             resonant: B,
             lp3: B,
             lp4: B,
+            moved: Moved::NONE,
         }
     }
 
@@ -173,14 +281,76 @@ impl Lanes {
     #[inline(never)]
     fn run_baseline(&mut self) {
         self.envelopes();
-        self.filter();
+        self.filter::<false>();
     }
 
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2")]
     fn run_avx2(&mut self) {
         self.envelopes();
-        self.filter();
+        self.filter::<false>();
+    }
+
+    /// As [`run`](Self::run), with cables.
+    fn run_moved(&mut self, moves: &Moves) {
+        self.envelopes();
+        self.plug(moves);
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: the host has just been checked for AVX2.
+            return unsafe { self.filter_moved_avx2() };
+        }
+        self.filter_moved();
+    }
+
+    #[inline(never)]
+    fn filter_moved(&mut self) {
+        self.filter::<true>();
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    fn filter_moved_avx2(&mut self) {
+        self.filter::<true>();
+    }
+
+    /// Reads the registers and adds what the cables bring. The registers stay
+    /// as they are.
+    fn plug(&mut self, moves: &Moves) {
+        for i in 0..VOICES {
+            let resonant = self.resonant[i] != 0;
+            let mut k = [K1, K2].map(|n| (self.level[n][i] >> (RAMP_FRAC + 4)) as f32 / 4096.0);
+            let mut pair = (self.damp[i], self.res_gain[i]);
+            let mut gains = [LVOL, RVOL].map(|n| gain(self.level[n][i]));
+            if moves.moved[i] && self.run[i] != 0 {
+                let second = if self.lp4[i] != 0 {
+                    Pole::Low
+                } else {
+                    Pole::High
+                };
+                for ((k, by), pole) in k.iter_mut().zip(moves.cutoff[i]).zip([Pole::Low, second]) {
+                    if let Some(by) = by {
+                        *k = bend(*k, by, if resonant { Pole::Resonant } else { pole });
+                    }
+                }
+                if let Some(by) = moves.resonance[i]
+                    && resonant
+                {
+                    pair = resonate(pair.0, pair.1, by);
+                }
+                if let Some(by) = moves.pan[i] {
+                    gains = turn(gains, by);
+                }
+                if let Some(by) = moves.level[i] {
+                    gains = gains.map(|g| g * by);
+                }
+            }
+            let to = &mut self.moved;
+            [to.k[0][i], to.k[1][i]] = k;
+            (to.damp[i], to.res_gain[i]) = pair;
+            [to.gain[0][i], to.gain[1][i]] = gains;
+            to.limit[i] = mask(moves.moved[i]);
+        }
     }
 
     /// Advances every voice's ramps by one sample.
@@ -207,8 +377,11 @@ impl Lanes {
     /// Both forms of every pole are computed and one is selected, which costs
     /// less than branching and keeps the loop free of control flow. Voices that
     /// are not running keep their state.
+    ///
+    /// `MOVED` takes the coefficients from [`Moved`], which holds the same values
+    /// where no cable ends.
     #[inline(always)]
-    fn filter(&mut self) {
+    fn filter<const MOVED: bool>(&mut self) {
         let Self {
             level,
             o,
@@ -223,12 +396,22 @@ impl Lanes {
             resonant,
             lp3,
             lp4,
+            moved,
             ..
         } = self;
         let [o0, o1, o2, o3, o4, o5] = o;
         for i in 0..VOICES {
             let k = |n: usize| (level[n][i] >> (RAMP_FRAC + 4)) as f32 * (1.0 / 4096.0);
-            let (k1, k2) = (k(K1), k(K2));
+            let (k1, k2) = if MOVED {
+                (moved.k[0][i], moved.k[1][i])
+            } else {
+                (k(K1), k(K2))
+            };
+            let (damp, res_gain) = if MOVED {
+                (moved.damp[i], moved.res_gain[i])
+            } else {
+                (damp[i], res_gain[i])
+            };
             let (near, far) = (near[i] as f32, far[i] as f32);
             // The filter datapath is 18 bits wide: two bits above the sample.
             let x = 2.0 * (near + (far - near) * (frac[i] as f32 * (1.0 / 2048.0)));
@@ -240,7 +423,7 @@ impl Lanes {
             // Band-pass and low-pass output of a resonant pair, from its state.
             let pair = |x: f32, band: f32, low: f32, k: f32| {
                 let low = low + k * band;
-                (band + k * (res_gain[i] * x - low - damp[i] * band), low)
+                (band + k * (res_gain * x - low - damp * band), low)
             };
             let (band, low) = pair(x, o5[i], o4[i], k1);
             let y2 = pick(resonant, low, plain);
@@ -265,14 +448,30 @@ impl Lanes {
             let y3 = pick(resonant, pick(band_pass, low2, band2), y3);
             let y4 = pick(resonant, pick(band_pass, band2, low2), y4);
             let y4 = pick(bypass, x, y4);
-            o5[i] = pick(run, pick(resonant, band, y1), o5[i]);
+            let y1 = pick(resonant, band, y1);
+            // The datapath cannot hold more than 18 bits. The firmware never
+            // gets there, but a cable that sweeps a resonant filter can.
+            let limit = |y: f32| {
+                if MOVED {
+                    pick(moved.limit[i], y.clamp(-131_072.0, 131_071.0), y)
+                } else {
+                    y
+                }
+            };
+            let (y1, y2, y3, y4) = (limit(y1), limit(y2), limit(y3), limit(y4));
+            o5[i] = pick(run, y1, o5[i]);
             o4[i] = pick(run, y2, o4[i]);
             o3[i] = pick(run, x3, o3[i]);
             o2[i] = pick(run, y3, o2[i]);
             o1[i] = pick(run, x4, o1[i]);
             o0[i] = pick(run, y4, o0[i]);
-            left[i] = y4 * gain(level[LVOL][i]);
-            right[i] = y4 * gain(level[RVOL][i]);
+            let [l, r] = if MOVED {
+                [moved.gain[0][i], moved.gain[1][i]]
+            } else {
+                [gain(level[LVOL][i]), gain(level[RVOL][i])]
+            };
+            left[i] = y4 * l;
+            right[i] = y4 * r;
         }
     }
 }
@@ -291,6 +490,27 @@ impl Voice {
         } else {
             step.wrapping_neg()
         };
+    }
+
+    /// Size of the address step if the pitch register held `by` times as much,
+    /// up to its 21 bits.
+    fn raised_step(&self, by: f64) -> u64 {
+        const MAX: u64 = 0x1F_FFFF << (FRAC - 11);
+        ((((self.fc as u64) << (FRAC - 11)) as f64 * by) as u64).min(MAX)
+    }
+
+    /// Brings a position that a raised step took more than a whole loop past its
+    /// end back to within one, so that [`wrap`](Self::wrap) can go on from there.
+    fn fold(&mut self) {
+        let len = self.end.saturating_sub(self.start);
+        if len == 0 {
+            return;
+        }
+        if self.cr & cr::DIR == 0 {
+            self.acc = self.end + self.acc.saturating_sub(self.end) % len;
+        } else {
+            self.acc = self.start - self.start.saturating_sub(self.acc) % len;
+        }
     }
 
     /// Handles the end-of-region crossing in either direction.
@@ -495,6 +715,12 @@ impl Otto48 {
     /// interrupt, if any, comes in the last of them.
     #[must_use]
     pub fn quiet_periods(&self) -> u64 {
+        self.quiet_periods_at(1.0)
+    }
+
+    /// As [`quiet_periods`](Self::quiet_periods), if cables raise the pitch by up
+    /// to a factor of `raised`: no interrupt comes earlier than this.
+    pub(crate) fn quiet_periods_at(&self, raised: f64) -> u64 {
         const WATCHED: u16 = cr::IRQE | cr::LEI | cr::STOP;
         self.v[..self.active as usize]
             .iter()
@@ -505,7 +731,11 @@ impl Otto48 {
                 } else {
                     v.acc.saturating_sub(v.start)
                 };
-                left.checked_div(u64::from(v.fc) << (FRAC - 11))
+                left.checked_div(if raised > 1.0 {
+                    v.raised_step(raised)
+                } else {
+                    u64::from(v.fc) << (FRAC - 11)
+                })
             })
             .min()
             .map_or(u64::MAX, |periods| periods.saturating_add(1))
@@ -513,6 +743,27 @@ impl Otto48 {
 
     /// Renders one sample period into the stereo output busses.
     pub fn sample(&mut self, out: &mut [[f32; 2]; BUSSES]) {
+        self.play::<false>(out, &Moves::NONE);
+    }
+
+    /// As [`sample`](Self::sample), with cables.
+    pub(crate) fn sample_moved(&mut self, out: &mut [[f32; 2]; BUSSES], moves: &Moves) {
+        self.play::<true>(out, moves);
+    }
+
+    /// What each voice played in the last sample period, both sides together.
+    pub(crate) fn played(&self) -> [f32; VOICES] {
+        core::array::from_fn(|i| {
+            if self.v[i].cr & cr::STOP == 0 && i < self.active as usize {
+                self.lanes.left[i] + self.lanes.right[i]
+            } else {
+                0.0
+            }
+        })
+    }
+
+    #[inline(always)]
+    fn play<const MOVED: bool>(&mut self, out: &mut [[f32; 2]; BUSSES], moves: &Moves) {
         let mut irq = false;
         let mut ended = 0_u64;
         let rom = &*self.rom;
@@ -522,6 +773,10 @@ impl Otto48 {
                 continue;
             }
             let word = v.acc >> FRAC;
+            let word = match moves.wave[i] {
+                Some((wave, by)) if MOVED => word.wrapping_add_signed(wave.shift(word, by)),
+                _ => word,
+            };
             let addr = (word & 0xFFF_FFFF) as usize;
             let (near, far) = match rom.get(addr..addr + 2) {
                 Some(&[near, far]) if word >> 28 & 3 == ROM_SPACE => (near, far),
@@ -530,19 +785,37 @@ impl Otto48 {
             lanes.near[i] = near.into();
             lanes.far[i] = far.into();
             lanes.frac[i] = (v.acc >> 4) as i32 & 0x7FF;
-            v.acc = v.acc.wrapping_add(v.step) & ACC_MASK;
+            let step = match moves.step[i] {
+                Some(by) if MOVED => {
+                    let step = v.raised_step(by.into());
+                    if v.cr & cr::DIR == 0 {
+                        step
+                    } else {
+                        step.wrapping_neg()
+                    }
+                }
+                _ => v.step,
+            };
+            v.acc = v.acc.wrapping_add(step) & ACC_MASK;
             let past = if v.cr & cr::DIR == 0 {
                 v.acc > v.end
             } else {
                 v.acc < v.start
             };
             if past && v.cr & cr::LEI == 0 {
+                if MOVED && moves.step[i].is_some() {
+                    v.fold();
+                }
                 v.wrap();
                 irq |= v.cr & cr::IRQ != 0;
                 ended |= u64::from(v.cr & cr::STOP != 0) << i;
             }
         }
-        lanes.run();
+        if MOVED {
+            lanes.run_moved(moves);
+        } else {
+            lanes.run();
+        }
         *out = [[0.0; 2]; BUSSES];
         for (i, v) in self.v[..self.active as usize].iter().enumerate() {
             if lanes.run[i] != 0 {
@@ -618,6 +891,27 @@ mod tests {
     }
 
     #[test]
+    fn a_raised_pitch_brings_no_interrupt_before_its_time() {
+        for by in [0.5, 1.0, 1.7, 8.0, 300.0] {
+            for control in [cr::LPE, cr::LPE | cr::BLE, cr::LPE | cr::DIR] {
+                let mut o = playing(u32::from(cr::IRQE | control), 40);
+                let mut moves = Moves::NONE;
+                (moves.moved[5], moves.step[5]) = (true, Some(by));
+                let due = o.quiet_periods_at(f64::from(by).max(1.0));
+                let mut bus = [[0.0; 2]; BUSSES];
+                let came = (1..1000).find(|_| {
+                    o.sample_moved(&mut bus, &moves);
+                    o.irq()
+                });
+                assert!(came.is_some_and(|came| came >= due), "{by}: {came:?} {due}");
+                let v = &o.v[5];
+                assert!((v.start..=v.end).contains(&v.acc), "within the loop");
+                assert_eq!(o.read(0x04), 0x800, "the register keeps its value");
+            }
+        }
+    }
+
+    #[test]
     fn a_transwave_loop_waits_for_the_next_frame() {
         let mut o = playing(u32::from(cr::IRQE | cr::BLE), 10);
         let mut bus = [[0.0; 2]; BUSSES];
@@ -647,19 +941,23 @@ mod tests {
 
     /// Level of a sine of `hz` after the filter, in dB, with both cutoffs at `k`.
     fn response(mode: u16, k: f32, hz: f32) -> f32 {
+        response_moved(mode, [k; 2], hz, &Moves::NONE)
+    }
+
+    fn response_moved(mode: u16, k: [f32; 2], hz: f32, moves: &Moves) -> f32 {
         const LEN: usize = 4096;
         let turns = (hz * LEN as f32 / 44_100.0).round() / LEN as f32;
         let wave = |i: usize| (i as f32 * turns * std::f32::consts::TAU).sin() * 4000.0;
         let mut o = Otto48::new((0..LEN + 16).map(|i| wave(i) as i16).collect());
         let space = (ROM_SPACE as u32) << 28;
-        let coeff = (k * 65536.0) as u32;
+        let [k1, k2] = k.map(|k| (k * 65536.0) as u32);
         for (reg, v) in [
             (0x7C, 5),
             (0x04, 0x800),
             (0x08, 0xFFFF),
             (0x10, 0xFFFF),
-            (0x24, coeff),
-            (0x1C, coeff),
+            (0x24, k1),
+            (0x1C, k2),
             (0x2C, space | 4),
             (0x30, space | (LEN as u32 + 4)),
             (0x34, 0),
@@ -673,7 +971,7 @@ mod tests {
         let mut power = 0.0;
         for i in 0..3 * LEN {
             let mut bus = [[0.0; 2]; BUSSES];
-            o.sample(&mut bus);
+            o.sample_moved(&mut bus, moves);
             if i >= 2 * LEN {
                 power += bus.iter().map(|b| b[0] * b[0]).sum::<f32>();
             }
@@ -695,5 +993,59 @@ mod tests {
             (low - mid).abs() < 0.5 && (high - mid).abs() < 0.5,
             "FilterBypass: {low} {mid} {high}"
         );
+    }
+
+    #[test]
+    fn a_cable_moves_the_corner_by_octaves() {
+        let w = |hz: f32| std::f32::consts::TAU * hz / 44_100.0;
+        let low = |hz: f32| 1.0 - (-w(hz)).exp();
+        let high = |hz: f32| 2.0 * (-w(hz)).exp() - 1.0;
+        let pair = |hz: f32| 2.0 * (w(hz) / 2.0).sin();
+        type Law<'a> = &'a dyn Fn(f32) -> f32;
+        let modes: [(u16, Law<'_>, [bool; 2]); 3] = [
+            (cr::LP3 | cr::LP4, &low, [true, true]),
+            // K1 is a low-pass here all the same, so only K2 moves.
+            (0, &high, [false, true]),
+            (cr::RES | cr::LP4, &pair, [true, true]),
+        ];
+        for (mode, law, [first, second]) in modes {
+            let mut moves = Moves::NONE;
+            moves.moved[5] = true;
+            moves.cutoff[5] = [first.then_some(2.0), second.then_some(2.0)];
+            for hz in [250.0, 1000.0, 1900.0, 2100.0, 6000.0] {
+                let (from, to) = (law(1000.0), law(2000.0));
+                let moved = response_moved(mode, [from; 2], hz, &moves);
+                let k1 = if first { to } else { from };
+                let set = response_moved(mode, [k1, to], hz, &Moves::NONE);
+                assert!((moved - set).abs() < 1.0, "{mode:x} {hz}: {moved} {set}");
+            }
+        }
+    }
+
+    #[test]
+    fn resonance_follows_the_firmware_and_stops_before_it_whistles() {
+        // Damping and gain that the firmware writes for resonance 20, 36 and 48 of 50.
+        for (set, damp, gain) in [(0.4, 0.53, 0.5), (0.72, 0.25, 0.44), (0.96, 0.08, 0.23)] {
+            let (d, g) = resonate(1.25, 0.5, set);
+            let (d, g) = (d / damp, g / gain);
+            assert!(
+                (0.6..1.6).contains(&d) && (0.7..1.3).contains(&g),
+                "{set}: {d} {g}"
+            );
+        }
+        assert!(resonate(0.5, 0.5, 5.0).0 > 0.04);
+        assert_eq!(
+            resonate(0.0, 0.002, 1.0).0,
+            0.0,
+            "the preset whistles already"
+        );
+        assert_eq!(resonate(0.5, 0.5, -5.0).0, 1.25);
+    }
+
+    #[test]
+    fn a_turn_keeps_the_power() {
+        let [l, r] = turn([0.3, 0.1], 0.2);
+        assert!((l.hypot(r) - 0.3f32.hypot(0.1)).abs() < 1e-6 && l < 0.3 && r > 0.1);
+        assert_eq!(turn([0.0, 0.0], 1.0), [0.0, 0.0]);
     }
 }
