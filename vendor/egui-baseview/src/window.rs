@@ -13,9 +13,6 @@ use raw_window_handle::HasRawWindowHandle;
 
 use crate::{renderer::Renderer, GraphicsConfig};
 
-/// The most passes a frame runs when its layout is discarded: one for a new zoom, and one more
-/// for a layout that asks again after it.
-
 /// Shared bridge allowing host plugin wrappers (e.g. VST3 `IPlugView::onKeyDown`) to query
 /// whether egui currently wants keyboard input and inject translated keyboard events when a host
 /// intercepts keys before the native view receives them.
