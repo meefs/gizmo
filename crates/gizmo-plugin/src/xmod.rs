@@ -20,7 +20,7 @@ use nih_plug::prelude::{Transport, nih_log};
 use nih_plug_egui::egui::{Rect, Ui};
 use zerosize_xmod::{
     Clock, DestInfo, Engine, Format, ModBlock, Modulate, Note, Panel, Ports, Share, SourceInfo,
-    Studio, SynthInfo,
+    Studio, SynthInfo, Wait,
 };
 use zerosize_xmod_ui::Xmod;
 
@@ -229,6 +229,8 @@ pub struct Moment {
     playing: bool,
     tempo: f64,
     macros: [f32; 4],
+    /// The host bounces: then it waits for everybody.
+    offline: bool,
 }
 
 impl Default for Moment {
@@ -239,6 +241,7 @@ impl Default for Moment {
             playing: false,
             tempo: 120.0,
             macros: [0.0; 4],
+            offline: false,
         }
     }
 }
@@ -246,7 +249,7 @@ impl Default for Moment {
 impl Moment {
     /// `frame` is what the synth renders for the start of this buffer.
     #[must_use]
-    pub fn new(frame: u64, transport: &Transport, macros: [f32; 4]) -> Self {
+    pub fn new(frame: u64, transport: &Transport, macros: [f32; 4], offline: bool) -> Self {
         let song = transport.pos_samples().filter(|_| transport.playing);
         Self {
             frame,
@@ -254,6 +257,7 @@ impl Moment {
             playing: song.is_some(),
             tempo: transport.tempo.unwrap_or(120.0),
             macros,
+            offline,
         }
     }
 
@@ -330,6 +334,7 @@ impl Renderer {
     pub fn render(&mut self, synth: &mut Patched, frame: u64, [left, right]: [&mut [f32]; 2]) {
         if let (Some(engine), Some(format)) = (&mut self.engine, self.format) {
             let clock = self.moment.clock(frame, format.host_rate);
+            engine.set_offline(self.moment.offline);
             engine.render(synth, clock, &self.notes, self.moment.macros, [left, right]);
         } else {
             synth.play([left, right], false);
@@ -373,7 +378,9 @@ impl Seat {
 
     /// Takes the synth's place in the studio, or goes back to the one that a project remembers. Both may
     /// come after the host has started the plugin, or never.
-    pub fn prepare(&self, studio: impl FnOnce() -> Studio, format: Format) {
+    ///
+    /// Returns how long the plugin has to delay its input, so that its routes arrive on time.
+    pub fn prepare(&self, studio: impl FnOnce() -> Studio, format: Format) -> Wait {
         let mut state = self.state();
         let loaded = state.loaded.take();
         let stays = state
@@ -391,6 +398,8 @@ impl Seat {
             self.0.wiring.force_push(Wiring::Join(Box::new(engine)));
         }
         self.0.wiring.force_push(Wiring::Format(format));
+        let panel = state.joined.as_ref().map(|(panel, _)| panel);
+        panel.map(|panel| panel.wait(&format)).unwrap_or_default()
     }
 
     /// The panel, once the synth has its place.

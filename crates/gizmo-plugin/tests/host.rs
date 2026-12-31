@@ -13,10 +13,12 @@ use gizmo_plugin::Gizmo;
 use gizmo_plugin::engine::Status;
 use gizmo_plugin::files::{Settings, Store};
 use nih_plug::prelude::*;
-use zerosize_xmod::Studio;
+use zerosize_xmod::{Address, Panel, Studio};
 
 /// Counts what this thread asks for while `WATCH` is on.
 struct Counting;
+
+thread_local!(static STUDIO: Studio = Studio::loopback());
 
 thread_local! {
     static WATCH: Cell<bool> = const { Cell::new(false) };
@@ -86,7 +88,9 @@ impl ProcessContext<Gizmo> for Host {
         self.events.pop_front()
     }
     fn send_event(&mut self, _: NoteEvent<()>) {}
-    fn set_latency_samples(&self, _: u32) {}
+    fn set_latency_samples(&self, samples: u32) {
+        self.latency.set(samples);
+    }
     fn set_current_voice_capacity(&self, _: u32) {}
 }
 
@@ -133,7 +137,7 @@ fn start_at(
     let store = Store::at(folder.clone());
     store.import_os(&os).unwrap();
     store.save_settings(&settings).unwrap();
-    let mut gizmo = Gizmo::new(store, Studio::loopback);
+    let mut gizmo = Gizmo::new(store, || STUDIO.with(Studio::clone));
     let mut host = Host::default();
     let config = BufferConfig {
         sample_rate,
@@ -298,4 +302,73 @@ fn the_converter_keeps_the_latency_at_every_rate() {
         let limit = AHEAD as f32 * 0.75 * rate / 44_100.0;
         assert!((off - on).abs() < limit && (off - live).abs() < limit);
     }
+}
+
+/// Sample of the first note, when `moved` with a route to it, and the reported latency.
+fn first_note(moved: bool) -> Option<(usize, usize)> {
+    let name = format!("wait-{moved}");
+    let (mut from, mut from_host, from_folder) =
+        start(&format!("{name}-from"), ProcessMode::Offline)?;
+    let (mut to, mut to_host, to_folder) = start(&name, ProcessMode::Offline)?;
+    let panels = [&from, &to].map(|gizmo| gizmo.shared().xmod.panel().unwrap());
+    let own = to_host.latency.get();
+    if moved {
+        let port = |panel: &Panel, port: &str| Address {
+            instance: panel.id(),
+            port: port.to_owned(),
+        };
+        let (source, dest) = (
+            port(&panels[0], "xmod.audio"),
+            port(&panels[1], "all.level"),
+        );
+        panels[1].connect(source, dest, 0.0).unwrap();
+    }
+    let mut audio = [[0.0; BLOCK]; 2];
+    let mut left = vec![];
+    for n in 0..300 {
+        for panel in &panels {
+            panel.tick();
+        }
+        if n == 180 {
+            to_host.events.push_back(NoteEvent::NoteOn {
+                timing: 0,
+                voice_id: None,
+                channel: 0,
+                note: 60,
+                velocity: 0.8,
+            });
+        }
+        block(&mut from, &mut from_host, &mut audio);
+        block(&mut to, &mut to_host, &mut audio);
+        left.extend_from_slice(&audio[0]);
+    }
+    assert_eq!(COUNT.get(), 0, "memory requests in process()");
+    assert_eq!(from_host.latency.get(), own, "a source does not wait");
+    drop((from, to));
+    let _ = (
+        std::fs::remove_dir_all(from_folder),
+        std::fs::remove_dir_all(to_folder),
+    );
+    let from = 180 * BLOCK;
+    let onset = left[from..]
+        .iter()
+        .position(|x| x.abs() > 0.002)
+        .expect("a note");
+    Some((onset, to_host.latency.get() as usize))
+}
+
+/// What modulates a synth arrives on time because its own notes are late, and the host knows.
+#[test]
+fn a_synth_with_a_route_to_it_waits() {
+    let Some((onset, latency)) = first_note(false) else {
+        return;
+    };
+    let (late, longer) = first_note(true).unwrap();
+    println!("onset {onset}, latency {latency}; with a route {late} and {longer}");
+    assert_eq!(longer - latency, (BLOCK + 192).next_multiple_of(64));
+    // The instrument answers within a few milliseconds, and never twice the same.
+    assert!(
+        (late - onset).abs_diff(longer - latency) < 200,
+        "{onset}, {late}"
+    );
 }

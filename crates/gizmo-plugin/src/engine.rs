@@ -35,8 +35,8 @@ pub(crate) const CHUNK: usize = 32;
 pub const LEAD: usize = 512;
 pub const AUDIO_RING: usize = 16_384;
 const MIDI_RING: usize = 2048;
-/// Host blocks that the clock may be ahead of the worker.
-const MOMENTS: usize = 256;
+/// Host blocks that the clock may be ahead of the worker, also while the synth waits for others.
+const MOMENTS: usize = 1024;
 /// Pending edits from which the instrument is muted and run at full speed.
 const BULK: usize = 24;
 /// Time from a program change until the edit buffer can be trusted.

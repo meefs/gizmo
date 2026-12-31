@@ -97,6 +97,8 @@ Press **+ ROUTE** to connect a source to a destination, up to audio rate. What a
 
 Routes are saved with the project. Four macros, which your DAW can automate, are sources for all synths.
 
+While a route moves Gizmo, it adds a little latency, a host buffer and 4 ms, and reports it to your DAW, so notes and modulation are both on time when the song plays. Played live, it answers that much later. Without such a route nothing changes. Routes in a loop, such as two synths that move each other, stay about a buffer late, and the page shows it. Logic Pro and GarageBand may need the plugin reloaded after the first route is added or the last one removed.
+
 ### 3D background and converter
 
 Behind the pages a dim 3D model of the Fizmo turns to frame the controls each page is about. SETUP → 3D BACKGROUND turns it off, and then the plugin holds no 3D resources at all. The model is written in [Sculta](https://github.com/wrong-nebula/sculta), with the controls placed from photos of a real one.

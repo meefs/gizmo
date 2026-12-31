@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use nih_plug::midi::MidiResult;
 use nih_plug::prelude::*;
-use zerosize_xmod::{Format, Studio};
+use zerosize_xmod::{Format, LateInput, Later, MAX_WAIT, Studio, Wait};
 
 use crate::engine::{AUDIO_RING, CHUNK, DIALS, Engine, LEAD, MidiEvent, Shared, Status};
 use crate::files::Store;
@@ -43,6 +43,13 @@ pub struct Gizmo {
     lead: usize,
     /// Dial positions last passed on.
     dials: [u8; DIALS],
+    /// While a route moves the synth, it plays this much later, so that the
+    /// route arrives on time.
+    wait: Wait,
+    /// Host samples so far.
+    played: u64,
+    late_dials: Later<(usize, u8)>,
+    late_input: LateInput,
     studio: fn() -> Studio,
 }
 
@@ -68,6 +75,10 @@ impl Gizmo {
             ratio: 1.0,
             rate: NATIVE_RATE,
             dials: REST,
+            wait: Wait::default(),
+            played: 0,
+            late_dials: Later::new(1024),
+            late_input: LateInput::new(),
             studio,
         }
     }
@@ -82,14 +93,23 @@ impl Gizmo {
         Arc::clone(&self.shared)
     }
 
-    fn pass_on_dials(&mut self) {
+    /// Passes on the dials that were moved, after `wait` host samples.
+    fn pass_on_dials(&mut self, wait: u32) {
+        let due = self.played + u64::from(wait);
         for (n, p) in self.params.dials().into_iter().enumerate() {
             let v = p.value() as u8;
-            if self.dials[n] != v {
+            if self.dials[n] != v && self.late_dials.push(due, (n, v)).is_ok() {
                 self.dials[n] = v;
-                self.shared.dial(n, v, REST[n]);
             }
         }
+        while let Some((_, (n, v))) = self.late_dials.pop_before(self.played + 1) {
+            self.shared.dial(n, v, REST[n]);
+        }
+    }
+
+    /// The latency without what the synth waits for others, in host samples.
+    fn own_latency(&self) -> u32 {
+        (self.lead as f64 / self.ratio).round() as u32
     }
 
     /// An offline bounce must not begin before the instrument has started.
@@ -206,7 +226,6 @@ impl Plugin for Gizmo {
         let lead = (block + 128).clamp(LEAD, AUDIO_RING / 2);
         self.lead = lead;
         self.shared.lead.store(lead as u32, Relaxed);
-        context.set_latency_samples((lead as f64 / self.ratio).round() as u32);
 
         let format = Format {
             host_rate: rate,
@@ -214,14 +233,17 @@ impl Plugin for Gizmo {
             host_buffer: config.max_buffer_size.max(1) as usize,
             engine_buffer: CHUNK,
         };
-        self.shared.xmod.prepare(self.studio, format);
+        self.wait = self.shared.xmod.prepare(self.studio, format);
+        context.set_latency_samples(self.own_latency() + self.wait.frames());
 
         if self.engine.is_none() {
             let settings = self.shared.store.settings();
             self.engine = Some(Engine::start(&self.shared, settings));
         }
         self.out.reset(self.shared.dac.load(Relaxed));
-        self.pass_on_dials();
+        // What still waits comes first, so that the newest position wins.
+        self.played += u64::from(MAX_WAIT);
+        self.pass_on_dials(0);
         if offline {
             self.wait_until_ready();
         }
@@ -231,6 +253,7 @@ impl Plugin for Gizmo {
     fn reset(&mut self) {
         self.out.reset(self.shared.dac.load(Relaxed));
         self.line_in.reset();
+        self.late_input.clear();
         if let Some(engine) = &mut self.engine {
             engine.flush();
         }
@@ -242,7 +265,11 @@ impl Plugin for Gizmo {
         aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
-        self.pass_on_dials();
+        let wait = self.wait.frames();
+        // The host hears of it only when it changes.
+        context.set_latency_samples(self.own_latency() + wait);
+        self.pass_on_dials(wait);
+        self.played += buffer.samples() as u64;
         let Some(engine) = &mut self.engine else {
             return ProcessStatus::Normal;
         };
@@ -254,7 +281,13 @@ impl Plugin for Gizmo {
         // latency is the same.
         let base = shared.base_channel.load(Relaxed);
         let now = shared.consumed.load(Relaxed) + (self.lead - self.out.held()) as u64;
-        let moment = Moment::new(now, context.transport(), self.params.macros());
+        let now = now + (f64::from(wait) * self.ratio).round() as u64;
+        let moment = Moment::new(
+            now,
+            context.transport(),
+            self.params.macros(),
+            shared.offline.load(Relaxed),
+        );
         let _ = engine.moments.push(moment);
         while let Some(event) = context.next_event() {
             let at = now + (f64::from(event.timing()) * self.ratio) as u64;
@@ -270,7 +303,8 @@ impl Plugin for Gizmo {
                 let l = ch.next().map_or(0.0, |x| *x);
                 let r = ch.next().map_or(l, |x| *x);
                 let input = &mut engine.input;
-                self.line_in.push([l, r], |x| {
+                let x = self.late_input.next([l, r], wait);
+                self.line_in.push(x, |x| {
                     let _ = input.push(x);
                 });
             }

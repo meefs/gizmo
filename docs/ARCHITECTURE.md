@@ -496,6 +496,10 @@ exchanged. The synth's place among the others belongs to the plugin and not to t
 stays when the instrument restarts. `process()` sends the song position and the macros along with
 the sample they are due at.
 
+What another synth sends is only known a host buffer later. So while a route moves the synth,
+`process()` stamps MIDI, macros and the song position that much later, delays the dials and the line
+input as well, and adds the wait to the reported latency. Without such a route the wait is 0.
+
 ## Speed
 
 `gizmo-bench --bench` holds all 48 voices with effects. On a 2.3 GHz Xeon,
