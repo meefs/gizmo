@@ -1,9 +1,11 @@
 # Workspace Cargo.toml template for Synth Emulator Software Factory
 # Replace `<slug>` with your lowercase plugin identifier (e.g. `k5000rs`).
-# Requires Rust >= 1.88 (zerosize-ui uses edition 2024 and egui 0.31 matching nih_plug_egui).
+# Requires Rust >= 1.95 (zerosize-ui uses edition 2024 and egui 0.37). Upstream nih_plug_egui is on
+# egui 0.31: copy vendor/egui-baseview and vendor/nih_plug_egui (egui 0.37) and patch them in below.
 
 [workspace]
 resolver = "2"
+exclude = ["vendor"]
 members = [
     "crates/<slug>-core",
     "crates/<slug>-plugin",
@@ -11,9 +13,20 @@ members = [
 ]
 
 [workspace.dependencies]
-# Shared Zerosize Audio line-art UI kit (egui 0.31, Geist + Geist Mono embedded).
+# Shared Zerosize Audio line-art UI kit (egui 0.37, Geist + Geist Mono embedded).
 # Pin `rev = "..."` or `tag = "..."` before cutting a public release.
 zerosize-ui = { git = "https://github.com/zerosize-audio/ui.git", branch = "main" }
+
+# Without this a click into a text field panics on Linux: egui-baseview asks for the keyboard,
+# which upstream baseview leaves unimplemented there.
+[patch."https://github.com/RustAudio/baseview.git"]
+baseview = { path = "vendor/baseview" }
+
+[patch."https://github.com/BillyDM/egui-baseview.git"]
+egui-baseview = { path = "vendor/egui-baseview" }
+
+[patch."https://github.com/robbert-vdh/nih-plug.git"]
+nih_plug_egui = { path = "vendor/nih_plug_egui" }
 
 [profile.release]
 lto = "thin"

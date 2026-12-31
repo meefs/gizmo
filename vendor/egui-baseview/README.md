@@ -33,7 +33,13 @@ are given to egui in zoomed points, and the frame is drawn at egui's own pixels 
 (native times zoom), so an editor can scale its whole UI to the window with
 `Context::set_zoom_factor`. Upstream draws at the native pixels per point and ignores the zoom.
 
-Three more changes, from VXT, keep the grip under the pointer: a drag keeps its pointer when it
-leaves the window, which macOS reports as the cursor leaving; the pointer is given to egui again
-when the zoom changes; and a pass in which the window or zoom changed is laid out again before it
-is painted.
+Keeping the grip under the pointer while the window is resized is the kit's job
+(`zerosize_ui::window::apply_zoom`). The window here only keeps the pointer's position when the
+pointer leaves it, so that a button released outside is still reported. On Linux, as on macOS, a
+text field that becomes active takes the keyboard focus (see `vendor/baseview`).
+
+Ported to egui 0.37. The `wgpu` feature, which the plugin does not use, is not built or tested:
+only its texture upload was ported, and it still asks for `wgpu` 24. The update callback is given
+the root `Ui`, and egui's own `run_ui` runs the passes. egui learns the modifiers from
+`Event::ModifiersChanged`, which the window pushes when they change. An `InnerSize` viewport
+command counts in egui's zoomed points, as with winit, and the last one of a frame wins.

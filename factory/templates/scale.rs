@@ -15,7 +15,7 @@ pub fn size_for(scale: f32) -> (u32, u32) {
     window::scaled_size(DESIGN_SIZE, scale)
 }
 
-/// Sync `ctx.zoom_factor()` to the current `EguiState` window size (call once per frame).
+/// Sync `ctx.zoom_factor()` to the current `EguiState` window size (call first in every pass).
 pub fn apply_zoom(ctx: &egui::Context, state: &EguiState) {
     window::apply_zoom(ctx, state.size(), DESIGN_SIZE);
 }

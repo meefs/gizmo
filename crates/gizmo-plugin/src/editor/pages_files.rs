@@ -45,18 +45,9 @@ fn one(file: impl Future<Output = Option<rfd::FileHandle>> + Send + 'static) -> 
 pub(super) struct Dialog(Arc<Mutex<Option<(Pick, Answer)>>>);
 
 impl Dialog {
-    fn open(&self, pick: Pick, make: impl FnOnce() -> Answer + Send + 'static) {
-        let slot = Arc::clone(&self.0);
-        let start = move || {
-            *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some((pick, make()));
-        };
-        // AppKit takes the key window away while the dialog opens, which must
-        // not happen inside the editor's own frame. So the call waits its turn
-        // on the main queue, and opens the dialog there and not when polled.
-        #[cfg(target_os = "macos")]
-        dispatch2::DispatchQueue::main().exec_async(start);
-        #[cfg(not(target_os = "macos"))]
-        start();
+    /// On macOS `zerosize-dialog` opens the dialog from the main queue, after the frame.
+    fn open(&self, pick: Pick, answer: Answer) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some((pick, answer));
     }
 
     fn poll(&self) -> Option<(Pick, Vec<PathBuf>)> {
@@ -92,40 +83,39 @@ impl Gui {
         };
         // Some systems refuse these in a file name.
         let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-") + ".syx";
-        self.dialog.open(pick, move || {
-            let dialog = zerosize_dialog::AsyncFileDialog::new();
-            match pick {
-                Pick::Os => one(dialog
-                    .set_title("Fizmo operating system 1.10")
-                    .add_filter("OS file", &["zip", "mid", "img", "bin", "syx"])
-                    .pick_file()),
-                Pick::Dump => one(dialog.set_title("4 MB wave ROM dump").pick_file()),
-                Pick::Tables => one(dialog
-                    .set_title("Zip archive of Fizmo wavetables for Vital")
-                    .add_filter("Wavetables", &["zip"])
-                    .pick_file()),
-                Pick::Zip => one(dialog
-                    .set_title("Zip archive of an exported wave ROM")
-                    .add_filter("Wave ROM", &["zip"])
-                    .pick_file()),
-                Pick::ExportRom => one(dialog
-                    .add_filter("Wave ROM", &["zip"])
-                    .set_file_name("Gizmo wave ROM.zip")
-                    .save_file()),
-                Pick::Wave(_) => one(dialog.add_filter("WAV", &["wav"]).pick_file()),
-                Pick::Import => {
-                    let dialog = dialog
-                        .set_title("Fizmo presets")
-                        .add_filter("SysEx", &["syx", "mid"]);
-                    let files = dialog.pick_files();
-                    Box::pin(async { files.await.unwrap_or_default() })
-                }
-                Pick::Export | Pick::ExportBank(_) => one(dialog
-                    .add_filter("SysEx", &["syx"])
-                    .set_file_name(name)
-                    .save_file()),
+        let dialog = zerosize_dialog::AsyncFileDialog::new();
+        let answer = match pick {
+            Pick::Os => one(dialog
+                .set_title("Fizmo operating system 1.10")
+                .add_filter("OS file", &["zip", "mid", "img", "bin", "syx"])
+                .pick_file()),
+            Pick::Dump => one(dialog.set_title("4 MB wave ROM dump").pick_file()),
+            Pick::Tables => one(dialog
+                .set_title("Zip archive of Fizmo wavetables for Vital")
+                .add_filter("Wavetables", &["zip"])
+                .pick_file()),
+            Pick::Zip => one(dialog
+                .set_title("Zip archive of an exported wave ROM")
+                .add_filter("Wave ROM", &["zip"])
+                .pick_file()),
+            Pick::ExportRom => one(dialog
+                .add_filter("Wave ROM", &["zip"])
+                .set_file_name("Gizmo wave ROM.zip")
+                .save_file()),
+            Pick::Wave(_) => one(dialog.add_filter("WAV", &["wav"]).pick_file()),
+            Pick::Import => {
+                let dialog = dialog
+                    .set_title("Fizmo presets")
+                    .add_filter("SysEx", &["syx", "mid"]);
+                let files = dialog.pick_files();
+                Box::pin(async { files.await.unwrap_or_default() })
             }
-        });
+            Pick::Export | Pick::ExportBank(_) => one(dialog
+                .add_filter("SysEx", &["syx"])
+                .set_file_name(name)
+                .save_file()),
+        };
+        self.dialog.open(pick, answer);
     }
 
     pub(super) fn poll_dialog(&mut self, ctx: &egui::Context) {
