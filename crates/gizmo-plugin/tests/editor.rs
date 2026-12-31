@@ -264,12 +264,12 @@ fn random_can_be_undone() {
     };
     let before = rig.patch();
     let changed = |r: &Rig| r.patch().changes_from(&before).len();
-    rig.click(pos2(981.0, 222.0), Modifiers::NONE);
+    rig.click(pos2(1042.0, 212.0), Modifiers::NONE);
     rig.until("random", |r| changed(r) > 5);
     rig.until("settled", |r| r.shared.waiting() == 0);
     rig.play(0.6);
     rig.events(vec![]);
-    rig.click(pos2(1118.0, 222.0), Modifiers::NONE);
+    rig.click(pos2(1181.0, 212.0), Modifiers::NONE);
     rig.until("undone", |r| changed(r) == 0);
 }
 

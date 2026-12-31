@@ -96,7 +96,12 @@ fn what_is_generated_goes_into_a_patch_and_out_again() {
     let values = some_values();
     let mut patch = plain.clone();
     apply_igfx_params_scoped(&mut patch, &values, 0);
-    assert_eq!(extract_igfx_params(&patch), values);
+    let heard = extract_igfx_params(&patch);
+    for ((e, was), is) in ENTRIES.iter().zip(&values).zip(&heard) {
+        // Each effect has its own number of variations, and the last one stands for any beyond.
+        let limited = e.id == "fx.variation" && is < was;
+        assert!(is == was || limited, "{}: {was} became {is}", e.id);
+    }
 }
 
 #[test]

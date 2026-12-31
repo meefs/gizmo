@@ -25,18 +25,22 @@ fn wave_name(n: i16) -> &'static str {
         .unwrap_or("NO WAVE")
 }
 
+/// Where the name and the randomizer start on HOME. The randomizer is 697 wide.
+const RANDOM_X: f32 = RIGHT - 697.0;
+
 impl Gui {
     pub(super) fn home(&mut self, ui: &mut Ui, setter: Option<&ParamSetter>) {
         self.preset_stepper(ui, LEFT + 20.0, 92.0);
         let changes = self.patch.changes_from(&self.reference).len();
         let sub = changed(changes);
         let name = self.patch.name.trim().to_owned();
-        at(ui, area(560.0, 96.0, RIGHT - 560.0, 210.0), |ui| {
-            ui.spacing_mut().item_spacing.y = 18.0;
+        at(ui, area(RANDOM_X, 90.0, RIGHT - RANDOM_X, 210.0), |ui| {
+            ui.spacing_mut().item_spacing.y = 16.0;
             ui.add(Label::title(&name));
             ui.add(Label::sub(&sub).style(Type::SUBLABEL));
             let can_undo = !self.undo.is_empty();
-            let clicked = draw_igfx_controls(ui, &mut self.igfx, &SCOPES, can_undo);
+            // Six scopes don't fit beside the type, so they have a row of their own.
+            let clicked = draw_igfx_controls(ui, &mut self.igfx, &[], can_undo);
             if clicked.generate {
                 self.randomize();
             }
@@ -45,6 +49,12 @@ impl Gui {
             {
                 self.shared.back_to(project);
             }
+        });
+        at(ui, area(RANDOM_X, 310.0, 70.0, 20.0), |ui| {
+            ui.add(Label::sub("SCOPE").style(Type::CAPTION));
+        });
+        at(ui, area(RANDOM_X + 77.0, 301.0, 420.0, 36.0), |ui| {
+            ui.add(Segment::new(&mut self.igfx.scope, &SCOPES));
         });
 
         let details = [0, 1, 2, 3].map(|s| {
