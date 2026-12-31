@@ -47,3 +47,8 @@ This is `RustAudio/baseview` at `9a0b42c09d712777b2edb4c5e0cb6baf21e988f0`, with
 On Linux, `Window::focus` and `Window::has_focus` call `zerosize-x11` from the
 [UI kit](https://github.com/zerosize-audio/ui). Upstream leaves them `unimplemented!()`, so asking
 for the keyboard panicked.
+
+## Local patch: Alt, Num Lock and Meta on X11
+
+`src/x11/keyboard.rs` reads them from the X modifier masks (`MOD1`, `MOD2`, `MOD4`). Upstream reads mouse
+button masks, so on Linux every release of the left button came with Alt held.

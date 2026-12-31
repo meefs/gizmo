@@ -1190,7 +1190,6 @@ version = "0.1.8"
 dependencies = [
  "clap-wrapper",
  "crossbeam-queue",
- "dispatch2",
  "gizmo-core",
  "khronos-egl",
  "libc",
