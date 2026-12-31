@@ -162,7 +162,11 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 "s.\\.o.\\.(level|pitch|wave|filter.|lfo)\\.(.*_)?source" = 60
 "s.\\.o.\\.level\\.volume" = 8
 "s.\\.o.\\.filter1\\.cutoff" = 8
-"s.\\.o.\\.env3\\.attack" = 8
+# How a note ends, how bright it is and where it sits: small errors here add up to a broken sound.
+"s.\\.o.\\.env3\\.(attack|attack_level|time_2|level_2|time_3|level_3|decay|sustain|release)" = 10
+"s.\\.o.\\.level\\.pan(_mod_amount)?" = 8
+"s.\\.o.\\.filter1\\.(resonance|env_2_amount)" = 6
+"s.\\.o.\\.env[12]\\.(attack|attack_level|time_2|level_2|time_3|level_3|decay|sustain|release)" = 3
 "fx\\.effect" = 200
 "fx\\.variation" = 60
 "fx\\.reverb" = 30
