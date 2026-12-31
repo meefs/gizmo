@@ -61,6 +61,16 @@ value = 64
 within = 64
 for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient", "sfx", "experimental", "cymbal", "atonal", "weird"]
 
+# Layers sit near the middle: spread further, one louder layer pulls the whole sound to one side.
+[tuning.neutral."s.\\.o.\\.level\\.pan"]
+value = 0
+within = 16
+for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "random", "atonal", "weird"]
+[tuning.neutral."s.\\.o.\\.level\\.pan_mod_amount"]
+value = 0
+within = 12
+for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "random", "atonal", "weird"]
+
 [effects]
 params = "fx\\..*"
 types = ["fx.effect"]

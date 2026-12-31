@@ -516,6 +516,54 @@ pub const NEUTRAL_PARAMS: &[NeutralParam] = &[
         within: 64.0,
         categories: &[0, 1, 2, 3, 4, 6, 7, 5, 8, 13, 15, 16],
     }, // s2.o2.env3.vel_release
+    NeutralParam {
+        index: 4,
+        value: 0.0,
+        within: 16.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s1.o1.level.pan
+    NeutralParam {
+        index: 106,
+        value: 0.0,
+        within: 16.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s1.o2.level.pan
+    NeutralParam {
+        index: 209,
+        value: 0.0,
+        within: 16.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s2.o1.level.pan
+    NeutralParam {
+        index: 311,
+        value: 0.0,
+        within: 16.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s2.o2.level.pan
+    NeutralParam {
+        index: 9,
+        value: 0.0,
+        within: 12.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s1.o1.level.pan_mod_amount
+    NeutralParam {
+        index: 111,
+        value: 0.0,
+        within: 12.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s1.o2.level.pan_mod_amount
+    NeutralParam {
+        index: 214,
+        value: 0.0,
+        within: 12.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s2.o1.level.pan_mod_amount
+    NeutralParam {
+        index: 316,
+        value: 0.0,
+        within: 12.0,
+        categories: &[2, 3, 4, 5, 6, 7, 8, 14, 15, 16],
+    }, // s2.o2.level.pan_mod_amount
 ];
 
 #[cfg(test)]
