@@ -24,7 +24,7 @@ Build the `nih-plug` VST3 + CLAP plugin shell on top of **`zerosize-ui`** (`http
    - Call `zerosize_ui::install(ctx, skin)` once inside `create_egui_editor`'s build closure (`Skin::SILVER`, `Skin::STUDIO`, `Skin::BLUEPRINT`, or validated `Skin::from_hex(...)`).
    - Use `zerosize_ui::window::{apply_zoom, resize_grip, scaled_size}` via the thin `factory/templates/scale.rs` `EguiState` adapter (default `800 × 600` = `0.625×`, aspect-locked bottom-right resize grip, double-click grip resets scale, save `grip.settled` as default scale).
    - Each frame:
-     1. `scale::apply_zoom(ctx, &editor_state);`
+     1. `scale::apply_zoom(ui.ctx(), &editor_state);` (the update closure is given a `&mut egui::Ui`; show panels in it).
      2. `let plate = zerosize_ui::faceplate_with(ui, page_idx, &mut [&mut self.bg3d]);` (or `chrome_with` with `Chrome::Rules` + optional `&mut self.scanlines`).
      3. Draw `Header::new(BRAND).status(&status_line).show(ui, readouts, tools)` in `metrics::header_rect(screen)` with `Readout`s (`PROG`, `VOICES`), debounced (500 ms) `× RT` status, `Button::new("INIT")`, `Capsule::new(&mut audition, "AUDITION")`, `Capsule::new(&mut fx, "FX RACK")`, `Button::new("PANIC")`.
      4. Draw active page content inside `metrics::content_rect(screen)`.

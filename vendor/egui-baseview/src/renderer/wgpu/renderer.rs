@@ -216,6 +216,8 @@ impl Renderer {
         } = physical_size;
 
         let shapes = std::mem::take(&mut full_output.shapes);
+        // Taken now, so that a skipped frame leaves no delta behind.
+        let free: Vec<_> = full_output.textures_delta.free.drain().collect();
 
         let clipped_primitives = egui_ctx.tessellate(shapes, pixels_per_point);
 
@@ -233,13 +235,15 @@ impl Renderer {
 
         let user_cmd_bufs = {
             let mut renderer = self.render_state.renderer.write();
-            for (id, image_delta) in &full_output.textures_delta.set {
-                renderer.update_texture(
-                    &self.render_state.device,
-                    &self.render_state.queue,
-                    *id,
-                    image_delta,
-                );
+            for (id, image_deltas) in full_output.textures_delta.set.drain() {
+                for image_delta in image_deltas {
+                    renderer.update_texture(
+                        &self.render_state.device,
+                        &self.render_state.queue,
+                        id,
+                        &image_delta,
+                    );
+                }
             }
 
             renderer.update_buffers(
@@ -309,7 +313,7 @@ impl Renderer {
 
         {
             let mut renderer = self.render_state.renderer.write();
-            for id in &full_output.textures_delta.free {
+            for id in &free {
                 renderer.free_texture(id);
             }
         }
