@@ -10,7 +10,7 @@ use gizmo_plugin::igfx::{self, MODEL_BYTES, load_model};
 use gizmo_plugin::igfx_map::{ENTRIES, SCOPES, apply_igfx_params_scoped, extract_igfx_params};
 use gizmo_plugin::patch::Patch;
 use gizmo_plugin::resampler::{NATIVE_RATE, Resampler};
-use zerosize_randomize::checks;
+use zerosize_randomize::{IgfxCategory, IgfxRng, checks};
 
 const PARITY: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -40,8 +40,8 @@ static STARTED: LazyLock<Option<(Machine, Patch)>> = LazyLock::new(|| {
     Some((m, plain))
 });
 
-/// `seconds` of a held note on the real engine, mono at 48 kHz.
-fn play(values: &[f32], note: u8, seconds: f32) -> Vec<f32> {
+/// The instrument with a generated sound, before any note.
+fn loaded(values: &[f32]) -> Machine {
     let (started, plain) = STARTED.as_ref().expect("looked at before");
     let mut patch = plain.clone();
     apply_igfx_params_scoped(&mut patch, values, 0);
@@ -52,6 +52,12 @@ fn play(values: &[f32], note: u8, seconds: f32) -> Vec<f32> {
     while !m.takes_effects() {
         m.skip(64);
     }
+    m
+}
+
+/// `seconds` of a held note on the real engine, mono at 48 kHz.
+fn play(values: &[f32], note: u8, seconds: f32) -> Vec<f32> {
+    let mut m = loaded(values);
     m.midi(&[0x90, note, 110]);
     let mut resampler = Resampler::new(NATIVE_RATE, 48_000.0);
     (0..(seconds * 48_000.0) as usize)
@@ -65,8 +71,8 @@ fn play(values: &[f32], note: u8, seconds: f32) -> Vec<f32> {
 /// The parameters of any patch that is in range.
 fn some_values() -> Vec<f32> {
     let model = load_model();
-    let kind = zerosize_randomize::IgfxCategory::Synth;
-    model.generate(kind, &mut zerosize_randomize::IgfxRng::new(11))
+    let kind = IgfxCategory::Synth;
+    model.generate(kind, &mut IgfxRng::new(11))
 }
 
 #[test]
@@ -98,6 +104,43 @@ fn every_category_makes_sound() {
     if STARTED.is_some() {
         checks::every_category_makes_sound(&load_model(), play);
     }
+}
+
+/// The checks of the training listen for 1.6 s. Envelopes of the Fizmo can go on for minutes.
+#[test]
+fn sounds_end_after_the_key() {
+    if STARTED.is_none() {
+        return;
+    }
+    const EACH: usize = 4;
+    const KEYS: [u8; 3] = [48, 60, 67];
+    let second = |m: &mut Machine| -> f32 {
+        let frames = std::iter::repeat_with(|| m.frame()).take(NATIVE_RATE as usize);
+        frames.map(|[l, r]| l * l + r * r).sum()
+    };
+    let model = load_model();
+    let ends = |values: &[f32]| {
+        let mut m = loaded(values);
+        KEYS.iter().for_each(|&key| m.midi(&[0x90, key, 100]));
+        let held = second(&mut m);
+        KEYS.iter().for_each(|&key| m.midi(&[0x80, key, 0]));
+        let after = (0..6).map(|_| second(&mut m)).last();
+        // 20 dB less in the sixth second.
+        after.is_some_and(|left| left < 0.01 * held)
+    };
+    let ended: usize = std::thread::scope(|s| {
+        let types = IgfxCategory::ALL.map(|kind| {
+            let (model, ends) = (&model, &ends);
+            s.spawn(move || {
+                let mut rng = IgfxRng::new(23);
+                let sounds = std::iter::repeat_with(|| model.generate(kind, &mut rng)).take(EACH);
+                sounds.filter(|values| ends(values)).count()
+            })
+        });
+        types.map(|t| t.join().expect("it plays")).iter().sum()
+    });
+    let all = IgfxCategory::ALL.len() * EACH;
+    assert!(ended * 20 >= all * 19, "only {ended} of {all} sounds end");
 }
 
 #[test]

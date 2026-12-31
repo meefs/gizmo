@@ -55,6 +55,12 @@ value = 62
 within = 14
 for = ["pad"]
 
+# Below 0, a hard key makes the release so long that the sound hardly ever ends.
+[tuning.neutral."s.\\.o.\\.env3\\.vel_release"]
+value = 64
+within = 64
+for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient", "sfx", "experimental", "cymbal", "atonal", "weird"]
+
 [effects]
 params = "fx\\..*"
 types = ["fx.effect"]

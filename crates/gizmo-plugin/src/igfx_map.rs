@@ -492,6 +492,30 @@ pub const NEUTRAL_PARAMS: &[NeutralParam] = &[
         within: 14.0,
         categories: &[2],
     }, // s2.o2.env3.release
+    NeutralParam {
+        index: 75,
+        value: 64.0,
+        within: 64.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7, 5, 8, 13, 15, 16],
+    }, // s1.o1.env3.vel_release
+    NeutralParam {
+        index: 177,
+        value: 64.0,
+        within: 64.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7, 5, 8, 13, 15, 16],
+    }, // s1.o2.env3.vel_release
+    NeutralParam {
+        index: 280,
+        value: 64.0,
+        within: 64.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7, 5, 8, 13, 15, 16],
+    }, // s2.o1.env3.vel_release
+    NeutralParam {
+        index: 382,
+        value: 64.0,
+        within: 64.0,
+        categories: &[0, 1, 2, 3, 4, 6, 7, 5, 8, 13, 15, 16],
+    }, // s2.o2.env3.vel_release
 ];
 
 #[cfg(test)]
