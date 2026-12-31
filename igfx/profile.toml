@@ -65,11 +65,11 @@ for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient", "sfx", "ex
 [tuning.neutral."s.\\.o.\\.level\\.pan"]
 value = 0
 within = 16
-for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "random", "atonal", "weird"]
+for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
 [tuning.neutral."s.\\.o.\\.level\\.pan_mod_amount"]
 value = 0
 within = 12
-for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "random", "atonal", "weird"]
+for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
 
 [effects]
 params = "fx\\..*"
