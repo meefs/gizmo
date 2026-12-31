@@ -89,7 +89,7 @@ impl Rig {
     }
 
     fn events(&mut self, events: Vec<Event>) {
-        let _ = self.ui.frame(1.0, events);
+        self.ui.frame(1.0, events).drop_without_applying_deltas();
     }
 
     fn click(&mut self, at: Pos2, modifiers: Modifiers) {

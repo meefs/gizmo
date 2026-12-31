@@ -92,21 +92,26 @@ impl Painter {
         Ok(Self { w, h, textures })
     }
 
-    pub fn textures(&mut self, delta: &TexturesDelta) {
-        for (id, delta) in &delta.set {
-            let [w, h] = delta.image.size();
-            let px: Vec<Color32> = match &delta.image {
-                egui::ImageData::Color(i) => i.pixels.clone(),
-                egui::ImageData::Font(i) => i.srgba_pixels(None).collect(),
-            };
-            if let Some([ox, oy]) = delta.pos {
-                let t = self.textures.get_mut(id).expect("known texture");
-                for y in 0..h {
-                    t.px[(oy + y) * t.w + ox..][..w].copy_from_slice(&px[y * w..][..w]);
+    /// Takes over what a frame changed, and empties `delta`.
+    pub fn textures(&mut self, delta: &mut TexturesDelta) {
+        for (id, deltas) in delta.set.drain() {
+            for delta in deltas {
+                let [w, h] = delta.image.size();
+                let px: Vec<Color32> = match &delta.image {
+                    egui::ImageData::Color(i) => i.pixels.clone(),
+                };
+                if let Some([ox, oy]) = delta.pos {
+                    let t = self.textures.get_mut(&id).expect("known texture");
+                    for y in 0..h {
+                        t.px[(oy + y) * t.w + ox..][..w].copy_from_slice(&px[y * w..][..w]);
+                    }
+                } else {
+                    self.textures.insert(id, Texture { w, h, px });
                 }
-            } else {
-                self.textures.insert(*id, Texture { w, h, px });
             }
+        }
+        for id in delta.free.drain() {
+            self.textures.remove(&id);
         }
     }
 

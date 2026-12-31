@@ -21,8 +21,8 @@ fn draw(ui: &mut Headless, painter: &mut Painter, page: Page) -> Vec<[u8; 3]> {
     let mut px = vec![];
     // Twice, so that the second frame starts from the state the first left.
     for _ in 0..2 {
-        let out = ui.frame(1.0, vec![]);
-        painter.textures(&out.textures_delta);
+        let mut out = ui.frame(1.0, vec![]);
+        painter.textures(&mut out.textures_delta);
         let ppp = out.pixels_per_point;
         let shapes = ui.ctx().tessellate(out.shapes, ppp);
         px = painter.paint(&shapes, ppp);

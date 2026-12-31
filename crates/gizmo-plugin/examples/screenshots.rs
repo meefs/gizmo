@@ -52,8 +52,8 @@ impl Image {
 fn picture(ui: &mut Headless, painter: &mut Painter) -> Image {
     let mut last = None;
     for _ in 0..90 {
-        let out = ui.frame(PPP, vec![]);
-        painter.textures(&out.textures_delta);
+        let mut out = ui.frame(PPP, vec![]);
+        painter.textures(&mut out.textures_delta);
         last = Some(out);
     }
     let out = last.expect("ninety frames");

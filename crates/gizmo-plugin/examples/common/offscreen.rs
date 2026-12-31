@@ -91,11 +91,14 @@ impl Painter {
         })
     }
 
-    pub fn textures(&mut self, delta: &TexturesDelta) {
-        for (id, image) in &delta.set {
-            self.painter.set_texture(*id, image);
+    /// Uploads and frees what a frame changed, and empties `delta`.
+    pub fn textures(&mut self, delta: &mut TexturesDelta) {
+        for (id, images) in delta.set.drain() {
+            for image in images {
+                self.painter.set_texture(id, &image);
+            }
         }
-        for &id in &delta.free {
+        for id in delta.free.drain() {
             self.painter.free_texture(id);
         }
     }

@@ -190,7 +190,7 @@ mod cgl {
         pub fn paint_and_read(
             &mut self,
             prims: &[ClippedPrimitive],
-            delta: &egui::TexturesDelta,
+            delta: &mut egui::TexturesDelta,
             ppp: f32,
             ground: egui::Color32,
         ) -> Vec<u8> {
@@ -280,15 +280,15 @@ fn capture_page(
     // Run 3 warm-up frames so layout, font atlas & egui zoom settle completely
     let mut final_out = None;
     for i in 0..3 {
-        let out = snap.run_frame(time_s + i as f64 * 0.016, NATIVE_PPP);
+        let mut out = snap.run_frame(time_s + i as f64 * 0.016, NATIVE_PPP);
         let prims = snap.ctx().tessellate(out.shapes, out.pixels_per_point);
         let ground = Skin::current(snap.ctx()).ground;
         if i == 2 {
-            let rgba = gl.paint_and_read(&prims, &out.textures_delta, out.pixels_per_point, ground);
+            let rgba = gl.paint_and_read(&prims, &mut out.textures_delta, out.pixels_per_point, ground);
             final_out = Some(rgba);
         } else {
             // Still upload textures/delta on warmup frames
-            let _ = gl.paint_and_read(&prims, &out.textures_delta, out.pixels_per_point, ground);
+            let _ = gl.paint_and_read(&prims, &mut out.textures_delta, out.pixels_per_point, ground);
         }
     }
     let w = (EDITOR_SIZE.0 as f32 * NATIVE_PPP) as u32;

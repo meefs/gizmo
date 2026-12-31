@@ -114,7 +114,7 @@ The vocoder presets need audio coming in, and Gizmo has a stereo sidechain input
 
 ## Building
 
-You need Rust 1.94 or newer.
+You need Rust 1.95 or newer.
 
 ```sh
 cargo xtask bundle gizmo-plugin --release    # target/bundled/Gizmo.{vst3,clap}, plus .component on macOS
