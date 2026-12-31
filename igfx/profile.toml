@@ -241,8 +241,14 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 "s1\\.o.\\.pitch\\.key_track" = 0
 "s1\\.o1\\.pitch\\.semitone" = [-12, 20]
 "s1\\.o2\\.pitch\\.semitone" = [12, 60]
-"s1\\.o.\\.env3\\.attack" = 0
-"s1\\.o.\\.env3\\.release" = [45, 75]
+"s1\\.o.\\.env3\\.(attack|sustain|mode)" = 0
+"s1\\.o.\\.env3\\.attack_level" = 127
+"s1\\.o.\\.env3\\.time_2" = [38, 62]
+"s1\\.o.\\.env3\\.level_2" = [70, 105]
+"s1\\.o.\\.env3\\.time_3" = [52, 74]
+"s1\\.o.\\.env3\\.level_3" = [25, 65]
+"s1\\.o.\\.env3\\.decay" = [55, 76]
+"s1\\.o.\\.env3\\.release" = [56, 74]
 "s1\\.o.\\.level\\.fx_bus" = [0, 4]
 "fx\\.reverb_mix" = [60, 127]
 
@@ -273,6 +279,9 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 [gates.kick] # this synth can hit hard, and lets a drum play the same on every key
 loud = [-15, 0]
 key_shift = [0, 1.5]
+
+[gates.cymbal] # it dies away under a held key as well, and not at once
+layer = [-30, -5]
 
 [kinds.snare] # or the search ends in copies of one
 brightness = [2500, 4000, 6000]
