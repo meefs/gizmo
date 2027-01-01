@@ -65,11 +65,11 @@ for = ["synth", "bass", "pad", "lead", "keys", "sequence", "ambient", "sfx", "ex
 [tuning.neutral."s.\\.o.\\.level\\.pan"]
 value = 0
 within = 16
-for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
+for = ["lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
 [tuning.neutral."s.\\.o.\\.level\\.pan_mod_amount"]
 value = 0
 within = 12
-for = ["pad", "lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
+for = ["lead", "keys", "sfx", "sequence", "ambient", "experimental", "percussion", "random", "atonal", "weird"]
 
 [effects]
 params = "fx\\..*"
@@ -293,6 +293,10 @@ of = "\\1\\.(wave|pitch|filter.|env.|lfo|noise|level)\\..*"
 [gates.kick] # this synth can hit hard, and lets a drum play the same on every key
 loud = [-15, 0]
 key_shift = [0, 1.5]
+
+[gates.pad] # slow swells are pads too: this rule alone made them all start alike
+sustain = [0.08, 9]
+fade = [-20, 9]
 
 [gates.cymbal] # it dies away under a held key as well, and not at once
 layer = [-30, -5]
