@@ -85,6 +85,15 @@ fn default(group: &str, p: &Param, sound: usize, osc: usize) -> i16 {
     v.clamp(p.min, p.max)
 }
 
+/// What moves a control, and how far: `Mod Source`, `Vol Mod Amount`, `LFO Amount` and so on.
+fn is_modulation(name: &str) -> bool {
+    let slug = slug(name);
+    slug == "lfo_amount"
+        || ["mod_source", "mod_amount", "mod_range"]
+            .iter()
+            .any(|end| slug.ends_with(end))
+}
+
 fn oscillator(sound: usize, osc: usize) -> impl Iterator<Item = Entry> {
     let (s, o) = (sound as u8, osc as u8);
     let name = format!("s{}.o{}", sound + 1, osc + 1);
@@ -124,7 +133,12 @@ fn oscillator(sound: usize, osc: usize) -> impl Iterator<Item = Entry> {
             min: p.min,
             max: p.max,
             default: default(group, p, sound, osc),
-            scope,
+            // An LFO is only heard through the amounts, wherever the panel shows them.
+            scope: if is_modulation(p.name) {
+                MOD_SCOPE
+            } else {
+                scope
+            },
             target: Target::Osc {
                 sound: s,
                 osc: o,
