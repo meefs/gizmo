@@ -7,7 +7,7 @@ All Synth Factory plugin editors MUST be built directly on the shared **`zerosiz
   ```toml
   zerosize-ui = { git = "https://github.com/zerosize-audio/ui.git", branch = "main" }
   ```
-  *(Uses `egui 0.31`, matching `nih_plug_egui`, so `zerosize_ui` widgets take `nih_plug_egui::egui::Ui` directly. Requires Rust `>= 1.88`, edition 2024 in `zerosize-ui`; host crates can be edition 2021 or 2024. Embeds Geist + Geist Mono with SIL OFL 1.1 `OFL.txt` automatically.)*
+  *(Uses `egui 0.37`. Upstream `nih_plug_egui` is still on egui 0.31, so take the patched `nih_plug_egui` and `egui-baseview` from `vendor/` and their `[patch]` entries; then `zerosize_ui` widgets take `nih_plug_egui::egui::Ui` directly. Requires Rust `>= 1.95`, edition 2024 in `zerosize-ui`; host crates can be edition 2021 or 2024. Embeds Geist + Geist Mono with SIL OFL 1.1 `OFL.txt` automatically.)*
 
 **Strict Rule:** Never hand-roll duplicate knobs, buttons, capsules, segments, headers, tab bars, flow nodes, ADSR envelopes, dot graphs, text/number fields, waveform views, window scalers/resize grips, backdrop plumbing, or Geist font loaders. Always use `zerosize_ui` directly, and build any synth-specific custom graphics (harmonic drawpads, GEQ bars, live analyzer plots) using `zerosize_ui::{Skin, Type, metrics, text, paint_tracked, tracked_width, entry}`.
 
@@ -27,9 +27,9 @@ create_egui_editor(
     editor_state,
     (),
     |ctx, _| zerosize_ui::install(ctx, Skin::SILVER), // or Skin::STUDIO / Skin::BLUEPRINT / Skin::from_hex(...)
-    move |ctx, setter, _| {
-        window::apply_zoom(ctx, editor_state.size(), DESIGN);
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+    move |ui, setter, _| {
+        window::apply_zoom(ui.ctx(), editor_state.size(), DESIGN);
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
             // 1. Fill ground, step & paint Backdrop layers (e.g. Sculta Bg3d, Scanlines), draw faceplate frame:
             let plate = zerosize_ui::faceplate_with(ui, page, &mut [&mut bg3d]);
             let screen = ui.max_rect();

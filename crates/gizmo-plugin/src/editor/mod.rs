@@ -366,7 +366,8 @@ impl Gui {
         }
     }
 
-    fn frame(&mut self, ctx: &egui::Context, setter: Option<&ParamSetter>) {
+    fn frame(&mut self, ui: &mut Ui, setter: Option<&ParamSetter>) {
+        let ctx = &ui.ctx().clone();
         self.sync();
         self.poll_dialog(ctx);
         let state = Arc::clone(&self.params.window);
@@ -382,7 +383,7 @@ impl Gui {
             .cutoff(filtering.then(|| f32::from(self.patch.get(cutoff)) / 127.0));
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(SKIN.ground))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 let index = self.page as usize;
                 let _ = zerosize_ui::faceplate_with(ui, index, &mut [&mut self.bg]);
                 self.header(ui);
@@ -618,10 +619,9 @@ pub fn create(params: Arc<GizmoParams>, shared: Arc<Shared>) -> Option<Box<dyn E
         Gui::new(params, shared),
         |ctx, gui| {
             prepare(ctx);
-            scale::apply_zoom(ctx, &gui.params.window);
             gui.bg.reset_gl_context();
         },
-        |ctx, setter, gui| gui.frame(ctx, Some(setter)),
+        |ui, setter, gui| gui.frame(ui, Some(setter)),
     )
 }
 
@@ -676,7 +676,7 @@ impl Headless {
     }
 
     /// One frame; positions in `events` are canvas points.
-    pub fn frame(&mut self, native_ppp: f32, events: Vec<egui::Event>) -> egui::FullOutput {
+    pub fn frame(&mut self, native_ppp: f32, mut events: Vec<egui::Event>) -> egui::FullOutput {
         let (w, _) = self.gui.params.window.size();
         let zoom = w as f32 / metrics::CANVAS_W;
         self.time += 1.0 / 30.0;
@@ -691,8 +691,10 @@ impl Headless {
             }
             _ => None,
         });
+        // egui learns the modifiers held only from this event.
+        let held = modifiers.unwrap_or_default();
+        events.insert(0, egui::Event::ModifiersChanged(held));
         let input = egui::RawInput {
-            modifiers: modifiers.unwrap_or_default(),
             screen_rect: Some(area(0.0, 0.0, metrics::CANVAS_W, metrics::CANVAS_H)),
             time: Some(self.time),
             focused: true,
@@ -701,7 +703,7 @@ impl Headless {
             ..Default::default()
         };
         self.ctx.set_zoom_factor(zoom);
-        self.ctx.run(input, |ctx| self.gui.frame(ctx, None))
+        self.ctx.run_ui(input, |ui| self.gui.frame(ui, None))
     }
 }
 

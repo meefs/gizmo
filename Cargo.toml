@@ -6,7 +6,7 @@ exclude = ["vendor"]
 [workspace.package]
 version = "0.1.8"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/zerosize-audio/gizmo"
 
@@ -18,6 +18,9 @@ panic = "unwind"
 
 [profile.dev]
 opt-level = 2
+
+[patch."https://github.com/RustAudio/baseview.git"]
+baseview = { path = "vendor/baseview" }
 
 [patch."https://github.com/BillyDM/egui-baseview.git"]
 egui-baseview = { path = "vendor/egui-baseview" }
