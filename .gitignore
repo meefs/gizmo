@@ -25,3 +25,5 @@
 *.WAV
 .DS_Store
 __pycache__/
+/.igfx-factory
+/igfx/presets.json

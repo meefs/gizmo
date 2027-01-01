@@ -12,7 +12,9 @@ use gizmo_core::settings::{EFFECT, FX_MIX, SETTINGS, TEMPO, VARIATION};
 use gizmo_plugin::banks::{SaveTo, parse};
 use gizmo_plugin::engine::{Control, Engine, MidiEvent, Shared, Status};
 use gizmo_plugin::files::{Settings, Store};
-use gizmo_plugin::patch::{Patch, Rng, Scope, Target};
+use gizmo_plugin::igfx::{self, Random};
+use gizmo_plugin::igfx_map::{ENTRIES, Entry, apply_igfx_params_scoped, extract_igfx_params};
+use gizmo_plugin::patch::{Patch, Target};
 
 /// The file with the operating system, if it is there.
 fn os() -> Option<PathBuf> {
@@ -210,7 +212,9 @@ fn a_random_patch_is_taken_in_completely() {
     let Some(mut rig) = Rig::new("random") else {
         return;
     };
-    let wanted = rig.patch().randomized(Scope::All, 0.5, &mut Rng(3));
+    // Edits one by one, as from a project of an earlier version.
+    let mut wanted = rig.patch();
+    apply_igfx_params_scoped(&mut wanted, &any_values(5), 0);
     let start = Instant::now();
     rig.shared.apply(&wanted);
     rig.settle();
@@ -222,6 +226,76 @@ fn a_random_patch_is_taken_in_completely() {
         .map(|(t, v)| format!("{t:?} {v}, is {}", rig.patch().get(t)))
         .collect();
     assert!(missing.is_empty(), "{missing:#?}");
+}
+
+/// Any values at all, for every parameter that RANDOM sets.
+fn any_values(seed: u64) -> Vec<f32> {
+    let mut x = seed;
+    let mut random = move || {
+        x = x
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (x >> 40) as f32 / (1 << 24) as f32
+    };
+    let value = |e: &Entry| (f32::from(e.min) + random() * f32::from(e.max - e.min)).round();
+    ENTRIES.iter().map(value).collect()
+}
+
+#[test]
+fn a_generated_sound_arrives_whole_and_undo_brings_the_old_one_back() {
+    let Some(mut rig) = Rig::new("generated") else {
+        return;
+    };
+    rig.shared.send(Control::Preset(7));
+    rig.settle();
+    rig.play(0.5);
+    rig.shared.edit(Target::Setting(TEMPO as u8), 97);
+    rig.settle();
+    let (before, project) = (rig.patch(), rig.shared.project());
+    for (seed, new) in [(1, true), (2, true), (3, false), (4, false)] {
+        let mut wanted = rig.patch();
+        if new {
+            igfx::clear(&mut wanted);
+        }
+        apply_igfx_params_scoped(&mut wanted, &any_values(seed), 0);
+        wanted.name = format!("Rnd {seed}");
+        let patch = wanted.clone();
+        rig.shared.play_random(Random { patch, new });
+        rig.settle();
+        rig.play(0.2);
+        let got = rig.patch();
+        assert_eq!(got.name.trim(), wanted.name);
+        assert_eq!(wanted.changes_from(&got), vec![], "seed {seed}");
+        assert_eq!(got.settings[TEMPO], 97);
+    }
+    rig.shared.back_to(project);
+    rig.play(1.0);
+    assert_eq!(rig.patch(), before);
+}
+
+#[test]
+fn every_preset_survives_the_parameter_list() {
+    let Some(os) = os() else { return };
+    let flash = os_image::load(&std::fs::read(os).unwrap()).unwrap();
+    let rom = gizmo_core::wave_rom::synthesize(&flash).unwrap();
+    let mut started = Machine::new(flash, rom);
+    assert!(started.boot());
+    for n in 0..64 {
+        let mut m = started.clone();
+        m.midi(&[0xC0, n]);
+        m.skip(9000);
+        let patch = Patch::read(&m);
+        let values = extract_igfx_params(&patch);
+        // Into the same patch it changes nothing, not even what is out of the list's range.
+        let mut same = patch.clone();
+        apply_igfx_params_scoped(&mut same, &values, 0);
+        assert_eq!(same, patch, "preset {n}");
+        // Through a foreign one, every value comes back.
+        let mut other = Patch::read(&started);
+        apply_igfx_params_scoped(&mut other, &any_values(u64::from(n)), 0);
+        apply_igfx_params_scoped(&mut other, &values, 0);
+        assert_eq!(extract_igfx_params(&other), values, "preset {n}");
+    }
 }
 
 #[test]

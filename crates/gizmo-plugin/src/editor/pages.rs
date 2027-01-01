@@ -6,15 +6,16 @@ use gizmo_core::params::{
 use gizmo_core::settings::{EFFECT, EFFECTS, PRESET_SETTINGS, REVERB, TEMPO};
 use nih_plug::prelude::ParamSetter;
 use nih_plug_egui::egui::{Rect, Ui, pos2};
+use zerosize_randomize::ui::draw_igfx_controls;
 use zerosize_ui::{
-    AmountSlider, Button, ChainHit, DotGraph, Icon, Label, Node, NodeState, Numeral, Segment,
-    SignalChain, Type, rule,
+    ChainHit, DotGraph, Label, Node, NodeState, Numeral, Segment, SignalChain, Type, rule,
 };
 
 use super::pages_banks::changed;
 use super::{Gui, LEFT, Page, RIGHT, area, at};
+use crate::igfx_map::SCOPES;
 use crate::params::REST;
-use crate::patch::{Scope, Target};
+use crate::patch::Target;
 
 fn wave_name(n: i16) -> &'static str {
     let index = usize::try_from(n).ok().and_then(|n| n.checked_sub(1));
@@ -24,35 +25,36 @@ fn wave_name(n: i16) -> &'static str {
         .unwrap_or("NO WAVE")
 }
 
+/// Where the name and the randomizer start on HOME. The randomizer is 697 wide.
+const RANDOM_X: f32 = RIGHT - 697.0;
+
 impl Gui {
     pub(super) fn home(&mut self, ui: &mut Ui, setter: Option<&ParamSetter>) {
         self.preset_stepper(ui, LEFT + 20.0, 92.0);
         let changes = self.patch.changes_from(&self.reference).len();
         let sub = changed(changes);
         let name = self.patch.name.trim().to_owned();
-        at(ui, area(560.0, 96.0, RIGHT - 560.0, 210.0), |ui| {
-            ui.spacing_mut().item_spacing.y = 18.0;
+        at(ui, area(RANDOM_X, 90.0, RIGHT - RANDOM_X, 210.0), |ui| {
+            ui.spacing_mut().item_spacing.y = 16.0;
             ui.add(Label::title(&name));
             ui.add(Label::sub(&sub).style(Type::SUBLABEL));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 24.0;
-                ui.add(AmountSlider::new(&mut self.amount));
-                let random = Button::new("RANDOM")
-                    .strong(true)
-                    .icon(Icon::Dice)
-                    .width(150.0);
-                if ui.add(random).clicked() {
-                    let scope = Scope::ALL[self.scope];
-                    let patch = self.patch.randomized(scope, self.amount, &mut self.rng);
-                    self.replace(patch);
-                }
-                if ui.add(Button::new("UNDO")).clicked()
-                    && let Some(patch) = self.undo.pop()
-                {
-                    self.shared.apply(&patch);
-                }
-            });
-            ui.add(Segment::new(&mut self.scope, &Scope::LABELS).caption("SCOPE"));
+            let can_undo = !self.undo.is_empty();
+            // Six scopes don't fit beside the type, so they have a row of their own.
+            let clicked = draw_igfx_controls(ui, &mut self.igfx, &[], can_undo);
+            if clicked.generate {
+                self.randomize();
+            }
+            if clicked.undo
+                && let Some(project) = self.undo.pop()
+            {
+                self.shared.back_to(project);
+            }
+        });
+        at(ui, area(RANDOM_X, 310.0, 70.0, 20.0), |ui| {
+            ui.add(Label::sub("SCOPE").style(Type::CAPTION));
+        });
+        at(ui, area(RANDOM_X + 77.0, 301.0, 420.0, 36.0), |ui| {
+            ui.add(Segment::new(&mut self.igfx.scope, &SCOPES));
         });
 
         let details = [0, 1, 2, 3].map(|s| {

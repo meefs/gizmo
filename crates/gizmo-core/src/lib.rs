@@ -12,6 +12,7 @@ pub mod panel;
 pub mod params;
 pub mod patchbay;
 pub mod periph;
+pub mod record;
 pub mod rom_set;
 pub mod settings;
 mod shapes;

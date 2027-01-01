@@ -2,9 +2,10 @@
 
 use gizmo_core::machine::Machine;
 use gizmo_core::params::{self, FILTER_1, KEYS, LEVEL, LFO, NOISE, OSCILLATORS, PITCH, SOUNDS};
-use gizmo_core::params::{ENVELOPES, FILTER_2, Param, WAVE, WAVES, preset};
+use gizmo_core::params::{ENVELOPES, FILTER_2, Param, preset};
+use gizmo_core::record::{Effects, Record};
 use gizmo_core::settings::{
-    EFFECT, FX_MIX, PRESET_SETTINGS, REVERB, SETTINGS, VARIATION, VARIATIONS,
+    EFFECT, FX_MIX, PRESET_SETTINGS, REVERB, REVERB_MIX, SETTINGS, VARIATION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -48,36 +49,6 @@ pub struct Patch {
     pub settings: Vec<i16>,
 }
 
-/// What the randomizer may touch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Scope {
-    All,
-    Wave,
-    Filter,
-    Env,
-    Fx,
-}
-
-impl Scope {
-    pub const ALL: [Self; 5] = [Self::All, Self::Wave, Self::Filter, Self::Env, Self::Fx];
-    pub const LABELS: [&'static str; 5] = ["ALL", "WAVE", "FILTER", "ENV", "FX"];
-}
-
-/// Small deterministic generator for the randomizer.
-#[derive(Clone, Copy, Debug)]
-pub struct Rng(pub u64);
-
-impl Rng {
-    /// Uniform in `0.0..1.0`.
-    pub fn unit(&mut self) -> f32 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ z >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ z >> 27).wrapping_mul(0x94D0_49BB_1331_11EB);
-        ((z ^ z >> 31) >> 40) as f32 / (1u64 << 24) as f32
-    }
-}
-
 fn slots() -> impl Iterator<Item = (usize, usize)> {
     (0..SOUNDS).flat_map(|s| (0..OSCILLATORS).map(move |o| (s, o)))
 }
@@ -104,6 +75,31 @@ impl Patch {
             }
         }
         patch
+    }
+
+    /// Puts all of it into a preset that is about to be sent to the instrument.
+    /// `flash` has the list of the waves. The settings of the arpeggiator are
+    /// not among a preset's known bytes; only the panel can change those.
+    pub fn write(&self, flash: &[u8], to: &mut Record) {
+        for (s, sound) in self.sounds.iter().enumerate() {
+            to.enable(s, sound.on);
+            for (o, osc) in sound.osc.iter().enumerate() {
+                if osc.wave > 0 {
+                    to.set_wave(flash, s, o, osc.wave as usize);
+                }
+                for p in params::all() {
+                    to.set(s, o, p, osc.values[usize::from(p.id)]);
+                }
+            }
+        }
+        let setting = |i: usize| self.settings.get(i).copied().unwrap_or(0);
+        to.set_effects(Effects {
+            effect: setting(EFFECT) as usize,
+            variation: setting(VARIATION) as i8,
+            reverb: setting(REVERB) as i8,
+            effect_mix: setting(FX_MIX) as u8,
+            reverb_mix: setting(REVERB_MIX) as u8,
+        });
     }
 
     #[must_use]
@@ -217,54 +213,6 @@ impl Patch {
         }
         p
     }
-
-    /// Moves the values in `scope` by up to `amount` of their range. Pitch,
-    /// key ranges and levels stay put, so that the result can be played.
-    #[must_use]
-    pub fn randomized(&self, scope: Scope, amount: f32, rng: &mut Rng) -> Self {
-        let mut p = self.clone();
-        let mut vary = |value: i16, min: i16, max: i16| {
-            let span = f32::from(max - min) * amount;
-            let moved = f32::from(value) + (rng.unit() * 2.0 - 1.0) * span;
-            // Bounce off the ends, or values there would mostly stay.
-            let (low, high) = (f32::from(min), f32::from(max));
-            let inside = low + (moved - low).abs();
-            let inside = high - (high - inside).abs();
-            (inside.round() as i16).clamp(min, max)
-        };
-        let has = |s: Scope| scope == s || scope == Scope::All;
-        for (s, o) in slots().filter(|&(s, _)| self.sounds[s].on) {
-            let osc = &mut p.sounds[s].osc[o];
-            if has(Scope::Wave) {
-                osc.wave = vary(osc.wave.max(1), 1, WAVES.len() as i16);
-            }
-            let groups = [
-                (Scope::Wave, WAVE),
-                (Scope::Wave, LFO),
-                (Scope::Filter, FILTER_1),
-                (Scope::Filter, FILTER_2),
-                (Scope::Env, ENVELOPES[0]),
-                (Scope::Env, ENVELOPES[1]),
-                (Scope::Env, ENVELOPES[2]),
-            ];
-            let chosen = groups.into_iter().filter(|g| has(g.0)).flat_map(|g| g.1);
-            for param in chosen {
-                let v = &mut osc.values[usize::from(param.id)];
-                *v = vary(*v, param.min, param.max);
-            }
-        }
-        if has(Scope::Fx) && amount > 0.0 {
-            for i in [EFFECT, VARIATION, REVERB] {
-                let (min, max) = if i == VARIATION {
-                    (0, VARIATIONS[p.settings[EFFECT].clamp(0, 40) as usize])
-                } else {
-                    (SETTINGS[i].min, SETTINGS[i].max)
-                };
-                p.settings[i] = vary(p.settings[i].clamp(min, max), min, max);
-            }
-        }
-        p
-    }
 }
 
 fn init(p: &Param, osc: usize) -> i16 {
@@ -342,21 +290,15 @@ mod tests {
     }
 
     #[test]
-    fn random_and_initial_values_stay_in_range() {
-        let base = blank().init();
-        let mut rng = Rng(7);
-        for scope in Scope::ALL {
-            let p = base.randomized(scope, 1.0, &mut rng);
-            assert!(p != base, "{scope:?}");
-            for (s, o) in slots() {
-                assert!((1..=58).contains(&p.sounds[s].osc[o].wave));
-                for q in params::all() {
-                    let v = p.sounds[s].osc[o].values[usize::from(q.id)];
-                    assert!((q.min..=q.max).contains(&v), "{} = {v}", q.name);
-                }
+    fn initial_values_stay_in_range() {
+        let p = blank().init();
+        for (s, o) in slots() {
+            assert!((1..=58).contains(&p.sounds[s].osc[o].wave));
+            for q in params::all() {
+                let v = p.sounds[s].osc[o].values[usize::from(q.id)];
+                assert!((q.min..=q.max).contains(&v), "{} = {v}", q.name);
             }
         }
-        assert!(base.randomized(Scope::All, 0.0, &mut rng) == base);
     }
 
     #[test]

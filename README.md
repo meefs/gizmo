@@ -69,7 +69,9 @@ The recordings are all of middle C. For the zones of other keys, Gizmo refits wh
 
 ## The editor
 
-HOME has the preset, a RANDOM button that rolls a new patch from the current one (with an amount, a scope and an undo), and eight knobs: F, I, Z, M, O, mod wheel, pressure and volume. All eight are host parameters you can automate.
+HOME has the preset and eight knobs: F, I, Z, M, O, mod wheel, pressure and volume. All eight are host parameters you can automate.
+
+RANDOM makes up a sound of the type you choose, from synths, basses and pads to drums and effects. A small neural network does it, trained by playing patches on this emulation and keeping the good ones. It's part of the plugin and needs no internet. At an AMOUNT of 100% you get a new sound, from one or two of the four layers. Below 50% it varies the current one and keeps its other layers. SCOPE limits it to the waves, filters, envelopes, modulation or effects. UNDO goes back up to 32 steps.
 
 WAVE, FILTER, ENV, MOD and MIX edit both oscillators of all four sounds, FX the insert effect and the reverb, ARP the arpeggiator. Double-click a value to type it, Alt-click to go back to the preset's.
 
@@ -162,6 +164,6 @@ The source is [MIT](LICENSE). `vendor/` keeps its own licenses. The VST3 binding
 
 The built-in waves are generated and hold no Ensoniq recordings. They imitate the originals, with settings fitted to wavetables and recordings of the Fizmo's sounds. The license covers the code and settings here, and claims and grants no rights in Ensoniq's material.
 
-Plugin framework: [nih-plug](https://github.com/robbert-vdh/nih-plug). Interface: [zerosize-ui](https://github.com/zerosize-audio/ui). Audio Unit: [clap-wrapper](https://github.com/free-audio/clap-wrapper), with Apple's AudioUnitSDK.
+Plugin framework: [nih-plug](https://github.com/robbert-vdh/nih-plug). Interface: [zerosize-ui](https://github.com/zerosize-audio/ui). RANDOM: [zerosize-randomize](https://github.com/zerosize-audio/randomize). Audio Unit: [clap-wrapper](https://github.com/free-audio/clap-wrapper), with Apple's AudioUnitSDK.
 
 This is an independent project, not affiliated with or endorsed by Ensoniq or its successors. Ensoniq and Fizmo are trademarks of their owners. Please don't redistribute the OS with this plugin.

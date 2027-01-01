@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::banks::{self, Id, OWN_PRESETS, SaveTo};
 use crate::files::{Settings, Store};
+use crate::igfx::{self, Random};
 use crate::patch::{Patch, Target};
 use crate::xmod::{Moment, Patched, Renderer, Seat};
 
@@ -117,6 +118,8 @@ pub enum Control {
     Knob(usize, u16),
     /// Play a preset dump. It takes the place of the edited preset and is stored nowhere.
     Load(Arc<Vec<u8>>),
+    /// Play what RANDOM made up.
+    Random(Box<Random>),
     Export(PathBuf),
     /// Save the preset with its edits to a bank, under a name.
     SaveTo(SaveTo, String),
@@ -316,6 +319,21 @@ impl Shared {
     pub fn restore(&self, project: Project) {
         self.view().restore = Some(project);
         self.send(Control::Restore);
+    }
+
+    pub fn play_random(&self, random: Random) {
+        // What is asked for next goes on from here, before the instrument has it.
+        self.view().patch = random.patch.clone();
+        self.send(Control::Random(Box::new(random)));
+    }
+
+    /// Goes back to an earlier state. Only another preset dump interrupts the sound.
+    pub fn back_to(&self, project: Project) {
+        let same = self.view().sysex.as_deref() == project.sysex.as_ref();
+        match project.patch {
+            Some(patch) if same => self.apply(&patch),
+            _ => self.restore(project),
+        }
     }
 
     /// The state to save in a project.
@@ -896,6 +914,25 @@ impl Worker {
                 self.known = None;
                 self.publish();
                 self.shared.view().sysex = Some(sysex);
+            }
+            Control::Random(random) => {
+                let Random { patch, new } = *random;
+                self.shared.view().pending.clear();
+                self.early = None;
+                silence(m, &mut self.out);
+                self.out.advance(m, ms(30));
+                self.out.mute(true);
+                let dump = igfx::dump(m, &patch, new, &patch.name);
+                receive(m, &mut self.out, &dump.bytes);
+                settle(m, &mut self.out);
+                // What a dump does not carry, such as the arpeggiator of the sound before.
+                for (t, v) in patch.changes_from(&Patch::read(m)) {
+                    apply(m, &mut self.out, t, v);
+                }
+                self.out.mute(false);
+                self.known = None;
+                self.publish();
+                self.shared.view().sysex = Some(dump.bytes);
             }
             Control::Export(path) => {
                 // On a copy and beside the audio; this takes a few seconds of

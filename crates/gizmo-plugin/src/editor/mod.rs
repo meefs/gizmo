@@ -19,15 +19,17 @@ use gizmo_core::settings::{FX_MIX, REVERB_MIX, SETTINGS, VARIATION, VARIATIONS};
 use nih_plug::prelude::{Editor, IntParam, ParamSetter};
 use nih_plug_egui::create_egui_editor;
 use nih_plug_egui::egui::{self, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
+use zerosize_randomize::ui::IgfxUiState;
 use zerosize_ui::{
     Button, Capsule, Header, Knob, KnobSize, Label, Readout, Skin, Stepper, TabBar, Type, metrics,
 };
 
 use crate::bg3d::{Bg3d, BgView};
-use crate::engine::{Control, PanelView, Shared, Status};
+use crate::engine::{Control, PanelView, Project, Shared, Status};
 use crate::files::Settings;
+use crate::igfx;
 use crate::params::GizmoParams;
-use crate::patch::{Patch, Rng, Target};
+use crate::patch::{Patch, Target};
 use crate::scale;
 
 /// The violet of the case, with the lime of the lettering as accent.
@@ -126,6 +128,9 @@ fn shown(path: &Path) -> String {
         )
 }
 
+/// Steps that UNDO goes back.
+const UNDO_DEPTH: usize = 32;
+
 pub struct Gui {
     params: Arc<GizmoParams>,
     shared: Arc<Shared>,
@@ -143,10 +148,8 @@ pub struct Gui {
     sound: usize,
     osc: usize,
     envelope: usize,
-    amount: f32,
-    scope: usize,
-    rng: Rng,
-    undo: Vec<Patch>,
+    igfx: IgfxUiState,
+    undo: Vec<Project>,
     /// Mixes that FX RACK brings back.
     dry: Option<[i16; 2]>,
     audition: bool,
@@ -172,9 +175,6 @@ impl Drop for Gui {
 impl Gui {
     fn new(params: Arc<GizmoParams>, shared: Arc<Shared>) -> Self {
         let settings = shared.store.settings();
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(1, |d| d.as_nanos() as u64);
         Self {
             bg: Bg3d::new(settings.backdrop),
             params,
@@ -191,9 +191,7 @@ impl Gui {
             sound: 0,
             osc: 0,
             envelope: 0,
-            amount: 0.25,
-            scope: 0,
-            rng: Rng(seed),
+            igfx: IgfxUiState::new(igfx::load_model()),
             undo: vec![],
             dry: None,
             audition: false,
@@ -242,13 +240,27 @@ impl Gui {
         self.shared.edit(t, value as i16);
     }
 
-    /// Applies a whole patch, which UNDO takes back.
-    fn replace(&mut self, patch: Patch) {
-        self.undo.push(self.patch.clone());
-        if self.undo.len() > 32 {
+    /// Keeps what plays now for UNDO.
+    fn remember(&mut self) {
+        self.undo.push(self.shared.project());
+        if self.undo.len() > UNDO_DEPTH {
             self.undo.remove(0);
         }
+    }
+
+    /// Applies a whole patch, which UNDO takes back.
+    fn replace(&mut self, patch: Patch) {
+        self.remember();
         self.shared.apply(&patch);
+    }
+
+    /// Plays what the network makes up for the chosen type.
+    fn randomize(&mut self) {
+        let Some(random) = igfx::generate(&mut self.igfx, &self.patch) else {
+            return;
+        };
+        self.remember();
+        self.shared.play_random(random);
     }
 
     fn choose_preset(&mut self, n: usize) {
