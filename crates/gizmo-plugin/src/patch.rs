@@ -230,10 +230,15 @@ fn init(p: &Param, osc: usize) -> i16 {
             _ => 0,
         }
     } else if group(PITCH) {
-        // 12 is a semitone per key.
-        if p.name == "Key Track" { 12 } else { 0 }
+        // 17 is a semitone per key. At 12 an octave of keys is only half an octave.
+        if p.name == "Key Track" { 17 } else { 0 }
     } else if group(FILTER_1) || group(FILTER_2) {
-        if p.name == "Cutoff" { 127 } else { 0 }
+        match p.name {
+            // Two resonant low-passes. In mode 0 filter 2 is a high-pass, and takes the bass away.
+            "Mode" => 4,
+            "Cutoff" => 127,
+            _ => 0,
+        }
     } else if ENVELOPES.iter().any(|e| group(e)) {
         match p.name {
             "Attack Level" | "Level 2" | "Level 3" | "Sustain" => 127,

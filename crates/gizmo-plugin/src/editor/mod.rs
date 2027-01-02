@@ -38,6 +38,16 @@ pub const SKIN: Skin = Skin::from_hex(0x24_12_4A, 0xF3_EE_FF, 0xC6_F5_3C).with_d
 /// The oscillator parameter Cutoff of filter 1.
 const CUTOFF: u8 = 32;
 
+/// The user guide: docs/index.html, which .github/workflows/pages.yml publishes.
+pub const GUIDE: &str = "https://zerosize-audio.github.io/gizmo/";
+
+/// The part of the guide about a page, or about getting started.
+#[must_use]
+pub fn guide(page: Option<Page>) -> String {
+    let part = page.map_or("START", |p| Page::LABELS[p as usize]);
+    format!("{GUIDE}#{}", part.to_lowercase())
+}
+
 /// Notes the AUDITION button holds.
 const CHORD: [u8; 3] = [60, 64, 67];
 
@@ -80,6 +90,11 @@ impl Page {
         "HOME", "PRESETS", "WAVE", "FILTER", "ENV", "MOD", "MIX", "FX", "ARP", "XMOD", "PANEL",
         "ANALYZER", "ROM", "SETUP",
     ];
+
+    /// Whether there is something on it before the instrument runs.
+    const fn is_always_there(self) -> bool {
+        matches!(self, Self::Rom | Self::Setup | Self::Analyzer | Self::Xmod)
+    }
 
     const fn view(self) -> BgView {
         match self {
@@ -329,7 +344,7 @@ impl Gui {
             && (self.patch.get(Target::Setting(FX_MIX as u8)) > 0
                 || self.patch.get(Target::Setting(REVERB_MIX as u8)) > 0);
         let mut audition = self.audition;
-        let [mut panic, mut init] = [false; 2];
+        let [mut help, mut panic, mut init] = [false; 3];
         let was = fx;
         at(ui, metrics::header_rect(ui.max_rect()), |ui| {
             header.show(
@@ -342,6 +357,10 @@ impl Gui {
                     ui.add(Readout::new("VOICES", if running { &voices } else { "--" }));
                 },
                 |ui| {
+                    help = ui
+                        .add(Button::new("?").width(metrics::BUTTON_H))
+                        .on_hover_text("Opens the user guide in your browser, at this page")
+                        .clicked();
                     if self.page == Page::Xmod {
                         return self.shared.xmod.tools(ui);
                     }
@@ -352,6 +371,10 @@ impl Gui {
                 },
             );
         });
+        if help {
+            let page = (running || self.page.is_always_there()).then_some(self.page);
+            ui.ctx().open_url(egui::OpenUrl::new_tab(guide(page)));
+        }
         if !running {
             return;
         }
@@ -407,12 +430,8 @@ impl Gui {
                 let index = self.page as usize;
                 let _ = zerosize_ui::faceplate_with(ui, index, &mut [&mut self.bg]);
                 self.header(ui);
-                let files = matches!(
-                    self.page,
-                    Page::Rom | Page::Setup | Page::Analyzer | Page::Xmod
-                );
                 match self.page {
-                    _ if !files && !self.ready() => self.onboarding(ui),
+                    page if !page.is_always_there() && !self.ready() => self.onboarding(ui),
                     Page::Home => self.home(ui, setter),
                     Page::Presets => self.presets(ui),
                     Page::Wave => self.wave(ui),

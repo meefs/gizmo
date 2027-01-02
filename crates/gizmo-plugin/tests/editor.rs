@@ -7,12 +7,12 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
 use gizmo_plugin::banks::{Id, parse};
-use gizmo_plugin::editor::{Headless, Page};
+use gizmo_plugin::editor::{Headless, Page, guide};
 use gizmo_plugin::engine::{Control, Engine, Shared, Status};
 use gizmo_plugin::files::{RomKind, Settings, Store};
 use gizmo_plugin::params::GizmoParams;
 use gizmo_plugin::patch::{Patch, Target};
-use nih_plug_egui::egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
+use nih_plug_egui::egui::{Event, Key, Modifiers, OutputCommand, PointerButton, Pos2, pos2};
 
 /// Cutoff of filter 1 of the first oscillator, and where the page has it.
 const CUTOFF: Target = Target::Osc {
@@ -133,6 +133,39 @@ fn every_page_opens_without_an_operating_system() {
         rig.events(vec![]);
         rig.events(vec![]);
         assert_eq!(rig.ui.page(), page);
+    }
+}
+
+#[test]
+fn the_question_mark_opens_the_guide_at_the_page_in_view() {
+    const AT: Pos2 = pos2(1222.0, 30.0);
+    for with_os in [false, true] {
+        let Some(mut rig) = Rig::new(if with_os { "help" } else { "help-empty" }, with_os) else {
+            return;
+        };
+        for page in Page::ALL {
+            rig.ui.show(page);
+            rig.events(vec![]);
+            let mut opened = vec![];
+            for pressed in [None, Some(true), Some(false)] {
+                let event =
+                    pressed.map_or(Event::PointerMoved(AT), |pressed| Event::PointerButton {
+                        pos: AT,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    });
+                let out = rig.ui.frame(1.0, vec![event]);
+                opened.extend(out.platform_output.commands.iter().filter_map(|c| match c {
+                    OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+                    _ => None,
+                }));
+                out.drop_without_applying_deltas();
+            }
+            let own =
+                with_os || matches!(page, Page::Xmod | Page::Analyzer | Page::Rom | Page::Setup);
+            assert_eq!(opened, [guide(own.then_some(page))], "{page:?}");
+        }
     }
 }
 

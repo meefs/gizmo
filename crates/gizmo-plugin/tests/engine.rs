@@ -316,17 +316,30 @@ fn the_initial_patch_can_be_played() {
         })
         .collect();
     assert!(missing.is_empty(), "{missing:#?}");
-    rig.note(0x90, 0);
-    let audio = rig.play(1.0);
-    assert!(peak(&audio) > 0.01, "peak {}", peak(&audio));
-    // Middle C: count rising zero crossings of the loudest partial's period.
-    let tail: Vec<f32> = audio[22_050..].iter().map(|x| x[0]).collect();
-    let score = |lag: usize| tail.windows(lag + 1).map(|w| w[0] * w[lag]).sum::<f32>();
-    let best = (100..250)
-        .max_by(|&a, &b| score(a).total_cmp(&score(b)))
-        .unwrap();
-    let pitch = 44_100.0 / best as f32;
-    assert!((pitch / 261.6 - 1.0).abs() < 0.02, "{pitch} Hz");
+    // An octave of keys is an octave, and low keys are as loud as high ones.
+    for (key, pitch) in [(36, 65.4), (60, 261.6), (72, 523.3)] {
+        rig.shared.send(Control::Midi([0x90, key, 100]));
+        let audio = rig.play(1.0);
+        rig.shared.send(Control::Midi([0x80, key, 0]));
+        rig.play(1.0);
+        assert!(peak(&audio) > 0.02, "peak {}", peak(&audio));
+        let tail: Vec<f32> = audio[22_050..].iter().map(|x| x[0]).collect();
+        let score = |lag: usize| tail.windows(lag + 1).map(|w| w[0] * w[lag]).sum::<f32>();
+        // The shortest period at which the wave comes back.
+        let whole = score(0);
+        let best = (60..700)
+            .filter(|&lag| score(lag) > 0.9 * whole)
+            .max_by(|&a, &b| {
+                let near = |lag: usize| score(lag) - lag as f32 * 1e-3 * whole;
+                near(a).total_cmp(&near(b))
+            })
+            .expect("a pitch");
+        let heard = 44_100.0 / best as f32;
+        assert!(
+            (heard / pitch - 1.0).abs() < 0.02,
+            "{heard} Hz, not {pitch}"
+        );
+    }
 }
 
 #[test]

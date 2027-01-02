@@ -11,9 +11,11 @@ Watch the demo videos on YouTube to hear it. Every sound in them is Gizmo:
 - **[Tokyo](https://www.youtube.com/watch?v=_cN8Sx85FIs)**, a slow cinematic piece with a flight over the city
 - **[Patch demo](https://www.youtube.com/watch?v=MeA5PRxh-7A)**, a few patches played while the controls move
 
+The **[user guide](https://zerosize-audio.github.io/gizmo/)** explains every page and control, with drawings you can play with.
+
 ## Download
 
-The [releases](https://github.com/zerosize-audio/gizmo/releases) have a zip for macOS (Intel and Apple Silicon), Windows and Linux, each with an `INSTALL.txt`. All have the VST3 and the CLAP; the one for macOS also has an Audio Unit (`Gizmo.component`) for Logic Pro and GarageBand.
+[Zerosize Audio Manager](https://github.com/zerosize-audio/manager#install) installs Gizmo and keeps it up to date. Or do it by hand: the [releases](https://github.com/zerosize-audio/gizmo/releases) have a zip for macOS (Intel and Apple Silicon), Windows and Linux, each with an `INSTALL.txt`. All have the VST3 and the CLAP; the one for macOS also has an Audio Unit (`Gizmo.component`) for Logic Pro and GarageBand.
 
 The plugins aren't signed by Apple or Microsoft. macOS blocks them until you run the command in `INSTALL.txt`.
 
@@ -68,6 +70,8 @@ The recordings are all of middle C. For the zones of other keys, Gizmo refits wh
 `fizmo-rom.zip` holds sounds of the instrument, so keep it to yourself. The recordings aren't part of Gizmo, and they come without a licence.
 
 ## The editor
+
+**?** at the top right opens the [user guide](https://zerosize-audio.github.io/gizmo/) at the page you see. This is the short version.
 
 HOME has the preset and eight knobs: F, I, Z, M, O, mod wheel, pressure and volume. All eight are host parameters you can automate.
 
@@ -126,7 +130,6 @@ The vocoder presets need audio coming in, and Gizmo has a stereo sidechain input
 ## Good to know
 
 - The filter has been checked against notes sampled from a real Fizmo in five factory presets. It is close, but not the same. A few things are worked out from what the OS does, such as the CPU clock. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how sure each part is.
-- It has been developed and tested on Linux without a DAW: the engine, the editor and a host all run in tests. The macOS and Windows builds pass the automatic tests and load, but nobody has played them yet, so bug reports are welcome.
 - The emulator has to run faster than real time. With all 48 voices and effects it does so about 10 times over on one core of a 2.1 GHz Xeon.
 - Latency is about 12 ms, or the host's buffer plus 3 ms if that is more. The plugin reports it to the host.
 - A program change keeps the OS busy for about a third of a second, so leave a gap before the next note.

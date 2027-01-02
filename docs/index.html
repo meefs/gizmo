@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizmo user guide</title>
+<meta name="description" content="How Gizmo works: getting started, every page and control, the trained RANDOM, wave ROMs, XMOD and shortcuts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2324124a'/%3E%3Ccircle cx='8' cy='8' r='5' fill='none' stroke='%23f3eeff' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='3' r='2' fill='%23c6f53c'/%3E%3C/svg%3E">
+<link rel="preload" href="help/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="help/help.css">
+<script>try { if (localStorage.getItem("look") === "light") document.documentElement.classList.add("light"); } catch {}</script>
+<script src="help/help.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a class="own" href="#top">gizmo <span>user guide</span></a>
+  <div class="look" role="group" aria-label="Colours"><button data-look="dark">dark</button><button data-look="light">light</button></div>
+  <a href="https://github.com/zerosize-audio/gizmo/releases/latest">download</a>
+</header>
+
+<div class="first" id="top">
+  <h1>gizmo</h1>
+  <div class="say">
+    <p>An Ensoniq Fizmo in your DAW. Not an imitation of its sound: the hardware is emulated, and Ensoniq’s own operating system runs inside and plays.</p>
+    <p>VST3 and CLAP for macOS, Windows and Linux. Audio Unit for macOS. Free and open source.</p>
+  </div>
+</div>
+
+<div class="book">
+<nav class="index" aria-label="Contents">
+  <a href="#start"><i>1</i>start</a>
+  <a href="#home"><i>2</i>home</a>
+  <a class="sub" href="#random">random</a>
+  <a href="#presets"><i>3</i>presets</a>
+  <a href="#sound"><i>4</i>the sound</a>
+  <a class="sub" href="#wave">wave</a>
+  <a class="sub" href="#filter">filter</a>
+  <a class="sub" href="#env">env</a>
+  <a class="sub" href="#mod">mod</a>
+  <a class="sub" href="#sources">sources</a>
+  <a class="sub" href="#mix">mix</a>
+  <a href="#fx"><i>5</i>fx</a>
+  <a href="#arp"><i>6</i>arp</a>
+  <a href="#xmod"><i>7</i>xmod</a>
+  <a href="#panel"><i>8</i>panel</a>
+  <a href="#analyzer"><i>9</i>analyzer</a>
+  <a href="#rom"><i>10</i>rom</a>
+  <a href="#setup"><i>11</i>setup</a>
+  <a href="#shortcuts"><i>12</i>shortcuts</a>
+  <a href="#help"><i>13</i>if it is silent</a>
+</nav>
+
+<main>
+<section id="start">
+  <h2><i>1</i>start</h2>
+  <ol class="steps">
+    <li>Get the <a href="https://github.com/zerosize-audio/gizmo#get-the-os">Fizmo OS 1.10</a> update. It is free, but not included.</li>
+    <li>Put Gizmo on an instrument track, press <b>CHOOSE OS FILE</b> and pick the zip as it is.</li>
+    <li>Play. Press <b>AUDITION</b> if you have no keyboard at hand.</li>
+    <li>Go through the presets with the arrows, and turn <b>F I Z M O</b>.</li>
+    <li>Choose a <b>TYPE</b> and press <b>RANDOM</b> for a sound that nobody has heard.</li>
+  </ol>
+  <h3>Install</h3>
+  <p>The easy way is <a href="https://github.com/zerosize-audio/manager#install">Zerosize Audio Manager</a>, a free app for macOS, Windows and Linux. Find Gizmo in its list and press <b>INSTALL</b>. It puts the plugins where your DAW looks for them and offers each update. On macOS it also clears the download mark.</p>
+  <p>Or do it by hand. Take the zip for your system from the <a href="https://github.com/zerosize-audio/gizmo/releases/latest">latest release</a>, and copy the format your DAW uses:</p>
+  <table class="keys">
+    <tr><th>macOS 11+</th><td><code>~/Library/Audio/Plug-Ins</code>, in <code>Components</code>, <code>VST3</code> or <code>CLAP</code></td></tr>
+    <tr><th>Windows</th><td><code>C:\Program Files\Common Files</code>, in <code>VST3</code> or <code>CLAP</code></td></tr>
+    <tr><th>Linux</th><td><code>~/.vst3</code> or <code>~/.clap</code></td></tr>
+  </table>
+  <p>Gizmo keeps a copy of the OS, so you choose it only once.</p>
+</section>
+
+<section id="home">
+  <h2><i>2</i>home</h2>
+  <p class="lead">Play from here. Everything you need to find a sound and bend it is on this page.</p>
+  <svg class="front" viewBox="0 0 1280 960" role="group" aria-label="Drawing of the HOME page, with numbers that lead to the list below">
+    <rect class="d" x="1" y="1" width="1278" height="958" rx="8"/>
+    <path class="d" d="M10 60H1270V880H10zM10 880V950H1270V880"/>
+    <path class="d" d="M40 30H106M152 30H190M206 30H236M276 30H332M344 30H354M394 30H560"/>
+    <g class="d"><rect x="733" y="12" width="76" height="35" rx="3"/><rect x="821" y="12" width="136" height="35" rx="17"/><rect x="969" y="12" width="124" height="35" rx="17"/><rect x="1105" y="12" width="87" height="35" rx="3"/><rect x="1204" y="12" width="36" height="35" rx="3"/></g><text x="1222" y="37" text-anchor="middle" style="font-size:19px">?</text>
+    <path class="d" d="M757 30H785M868 30H940M1014 30H1078M1126 30H1172"/><circle class="d" cx="846" cy="30" r="5"/><circle cx="994" cy="30" r="5" style="fill:var(--accent)"/>
+    <path class="d" d="M88 165l-9 11 9 11M332 165l9 11-9 11"/><text x="211" y="222" text-anchor="middle" style="font-size:128px;fill:var(--ink)">10</text>
+    <path class="d" d="M532 122H820M532 172H610M532 212H590M532 264H570M532 317H580"/>
+    <path class="on" style="stroke-width:3" d="M608 212H880"/><circle class="dot" cx="885" cy="212" r="7"/><rect class="d" x="964" y="194" width="155" height="36" rx="3"/><rect class="d" x="1132" y="194" width="96" height="36" rx="3"/><path class="d" d="M1012 212H1072M1160 212H1200"/>
+    <rect class="d" x="608" y="246" width="276" height="36" rx="3"/><path class="d" d="M625 264H690M859 261h12l-6 7z"/>
+    <path class="d" d="M610 317H640M662 317H702M724 317H785M808 317H838M860 317H890M913 317H932"/><path class="on" style="stroke-width:3" d="M610 327H640"/>
+    <path class="d" d="M88 441H600M655 441H1172"/>
+    <circle class="s" cx="88" cy="393" r="29"/><circle cx="88" cy="393" r="6" style="fill:var(--accent)"/><path class="d" d="M134 383H218M134 405H208"/>
+    <circle class="s" cx="298" cy="393" r="29"/><circle cx="298" cy="393" r="6" style="fill:var(--edge)"/><path class="d" d="M344 383H428M344 405H418"/>
+    <circle class="s" cx="88" cy="489" r="29"/><circle cx="88" cy="489" r="6" style="fill:var(--edge)"/><path class="d" d="M134 479H218M134 501H208"/>
+    <circle class="s" cx="298" cy="489" r="29"/><circle cx="298" cy="489" r="6" style="fill:var(--edge)"/><path class="d" d="M344 479H428M344 501H418"/>
+    <circle class="s" cx="628" cy="441" r="29"/><circle cx="628" cy="441" r="6" style="fill:var(--accent)"/><path class="d" d="M598 493H658M584 516H672"/>
+    <circle class="s" cx="764" cy="441" r="29"/><circle cx="764" cy="441" r="6" style="fill:var(--accent)"/><path class="d" d="M734 493H794M720 516H808"/>
+    <circle class="s" cx="900" cy="441" r="29"/><circle cx="900" cy="441" r="6" style="fill:var(--accent)"/><path class="d" d="M870 493H930M856 516H944"/>
+    <circle class="s" cx="1036" cy="441" r="29"/><circle cx="1036" cy="441" r="6" style="fill:var(--accent)"/><path class="d" d="M1006 493H1066M992 516H1080"/>
+    <circle class="s" cx="1172" cy="441" r="29"/><circle cx="1172" cy="441" r="6" style="fill:var(--accent)"/><path class="d" d="M1142 493H1202M1128 516H1216"/>
+    <path class="d" d="M50 585H1230"/>
+    <circle class="s" cx="124.0" cy="726" r="57"/><path class="d" d="M100 801H148"/>
+    <circle class="s" cx="271.6" cy="726" r="57"/><path class="d" d="M248 801H296"/>
+    <circle class="s" cx="419.2" cy="726" r="57"/><path class="d" d="M395 801H443"/>
+    <circle class="s" cx="566.8" cy="726" r="57"/><path class="d" d="M543 801H591"/>
+    <circle class="s" cx="714.4" cy="726" r="57"/><path class="d" d="M690 801H738"/>
+    <circle class="s" cx="862.0" cy="726" r="57"/><path class="d" d="M838 801H886"/>
+    <circle class="s" cx="1009.5999999999999" cy="726" r="57"/><path class="d" d="M986 801H1034"/>
+    <circle class="s" cx="1157.2" cy="726" r="57"/><path class="d" d="M1133 801H1181"/>
+    <circle class="dot" cx="124" cy="669" r="5"/>
+    <circle class="dot" cx="272" cy="669" r="5"/>
+    <circle class="dot" cx="419" cy="669" r="5"/>
+    <circle class="dot" cx="567" cy="669" r="5"/>
+    <circle class="dot" cx="714" cy="669" r="5"/>
+    <circle class="dot" cx="821" cy="766" r="5"/><circle class="dot" cx="969" cy="766" r="5"/><circle class="dot" cx="1197" cy="766" r="5"/>
+    <circle cx="63" cy="898" r="4" style="fill:var(--accent)"/>
+    <path class="d" d="M40 924H86M125 924H208M247 924H294M332 924H404M442 924H476M514 924H549M587 924H621M659 924H682M719 924H754M792 924H838M877 924H936M974 924H1071M1109 924H1144M1181 924H1240"/>
+    <a href="#f1" aria-label="1, preset"><circle cx="364" cy="176" r="17"/><text x="364" y="183">1</text></a>
+    <a href="#f2" aria-label="2, name"><circle cx="840" cy="122" r="17"/><text x="840" y="129">2</text></a>
+    <a href="#f3" aria-label="3, random"><circle cx="1040" cy="166" r="17"/><text x="1040" y="173">3</text></a>
+    <a href="#f4" aria-label="4, type"><circle cx="912" cy="264" r="17"/><text x="912" y="271">4</text></a>
+    <a href="#f5" aria-label="5, scope"><circle cx="960" cy="317" r="17"/><text x="960" y="324">5</text></a>
+    <a href="#f6" aria-label="6, sounds"><circle cx="210" cy="441" r="17"/><text x="210" y="448">6</text></a>
+    <a href="#f7" aria-label="7, chain"><circle cx="900" cy="385" r="17"/><text x="900" y="392">7</text></a>
+    <a href="#f8" aria-label="8, F I Z M O"><circle cx="419" cy="660" r="17"/><text x="419" y="667">8</text></a>
+    <a href="#f9" aria-label="9, wheel, pressure and volume"><circle cx="1010" cy="660" r="17"/><text x="1010" y="667">9</text></a>
+    <a href="#f10" aria-label="10, header"><circle cx="590" cy="30" r="17"/><text x="590" y="37">10</text></a>
+    <a href="#f11" aria-label="11, header buttons"><circle cx="963" cy="78" r="17"/><text x="963" y="85">11</text></a>
+    <a href="#f12" aria-label="12, guide"><circle cx="1222" cy="78" r="17"/><text x="1222" y="85">12</text></a>
+    <a href="#f13" aria-label="13, pages"><circle cx="640" cy="905" r="17"/><text x="640" y="912">13</text></a>
+  </svg>
+  <ol class="legend">
+    <li id="f1"><i>1</i><span>The number of the preset. The arrows, or the wheel, go through all banks.</span></li>
+    <li id="f2"><i>2</i><span>Its name, and how many values you changed. <b>AS LOADED</b> means none.</span></li>
+    <li id="f3"><i>3</i><span><b>RANDOM</b> makes up a sound, <b>AMOUNT</b> says how new it is, <b>UNDO</b> brings the last one back. See <a href="#random">random</a>.</span></li>
+    <li id="f4"><i>4</i><span><b>TYPE</b> What kind of sound: bass, pad, snare and 13 more.</span></li>
+    <li id="f5"><i>5</i><span><b>SCOPE</b> What <b>RANDOM</b> may change: all, or one part.</span></li>
+    <li id="f6"><i>6</i><span>The four sounds of the preset. A lamp is lit when a sound is on. Click one to open it on <a href="#mix">mix</a>.</span></li>
+    <li id="f7"><i>7</i><span>The way through the instrument. Click a stop to go to its page.</span></li>
+    <li id="f8"><i>8</i><span><b>F I Z M O</b> The five knobs of the real one. The factory presets answer to them all: effects, wave, brightness, detuning, and something of each preset’s own.</span></li>
+    <li id="f9"><i>9</i><span><b>MOD WHEEL</b>, <b>PRESSURE</b> and <b>VOLUME</b>. Your DAW can automate all eight.</span></li>
+    <li id="f10"><i>10</i><span><b>PROG</b> is the preset, <b>VOICES</b> how many of the 48 sound. <b>RT</b> says how many times faster than needed Gizmo runs.</span></li>
+    <li id="f11"><i>11</i><span><b>INIT</b> gives you a plain sawtooth to build on. <b>AUDITION</b> holds a chord. <b>FX RACK</b> switches the effects. <b>PANIC</b> stops all notes.</span></li>
+    <li id="f12"><i>12</i><span><b>?</b> opens this guide at the page you see.</span></li>
+    <li id="f13"><i>13</i><span>The pages. This guide has a part for each.</span></li>
+  </ol>
+</section>
+
+<section id="random">
+  <h2>random</h2>
+  <p class="lead">It makes up a new sound of the kind you ask for. A small neural network does it, trained by playing sounds on this very emulation and keeping the good ones.</p>
+  <div class="about">
+    <p>It is part of the plugin. It needs no internet, and no sound of yours leaves your computer.</p>
+    <p>A new sound uses one or two of the four layers. About half of the pads move, and the others hold still.</p>
+  </div>
+  <table class="keys">
+    <tr><th>TYPE</th><td><b>SYNTH</b> <b>BASS</b> <b>PAD</b> <b>LEAD</b> <b>KEYS</b> <b>SFX</b> <b>SEQUENCE</b> <b>AMBIENT</b> <b>EXPERIMENTAL</b> <b>SNARE</b> <b>KICK</b> <b>PERCUSSION</b> <b>HAT</b> <b>CYMBAL</b> <b>ATONAL</b> <b>WEIRD</b></td></tr>
+    <tr><th>AMOUNT</th><td>At 100 % you get a new sound. Below 50 % it is a variation of the one you have, and the lower, the closer.</td></tr>
+    <tr><th>SCOPE</th><td><b>ALL</b>, or only <b>WAVE</b>, <b>FILTER</b>, <b>ENV</b>, <b>MOD</b> or <b>FX</b>. The rest stays as it is.</td></tr>
+    <tr><th>UNDO</th><td>Goes back up to 32 steps, also after <b>INIT</b> and <b>REVERT</b>.</td></tr>
+  </table>
+  <p>Found one you like? Keep it with <b>SAVE TO BANK</b> on <a href="#presets">presets</a>.</p>
+</section>
+
+<section id="presets">
+  <h2><i>3</i>presets</h2>
+  <p class="lead">Banks of presets. <b>FIZMO 1</b> and <b>FIZMO 2</b> are the instrument’s own 64, and you can add as many as you like.</p>
+  <table class="keys">
+    <tr><th>Click a name</th><td>Plays it.</td></tr>
+    <tr><th>REVERT</th><td>Takes back all your changes.</td></tr>
+    <tr><th>SAVE TO BANK</th><td>Keeps the sound with your changes, under a name you choose: at the end of one of your banks, in a new one, or in place of the preset it came from.</td></tr>
+    <tr><th>EXPORT .SYX</th><td>Writes the preset to a SysEx file, for a friend or a real Fizmo. <b>MANAGE</b> has one for a whole bank.</td></tr>
+    <tr><th>IMPORT .SYX</th><td>Adds files as new banks, several at a time if you like. It takes single presets and whole banks. Nothing you have is replaced.</td></tr>
+    <tr><th>MANAGE</th><td>Opens, renames, moves, exports and removes banks. <b>RESTORE FIZMO BANKS</b> puts the instrument’s own back. Your own are deleted for good.</td></tr>
+  </table>
+  <p>Your project keeps the sound with every change you made. It plays the same if you later remove the bank.</p>
+</section>
+
+<section id="sound">
+  <h2><i>4</i>how a sound is built</h2>
+  <p class="lead">A preset has four sounds, and each sound has two oscillators. That makes eight, and each has its own wave, filters, envelopes and LFO.</p>
+  <div class="wide"><svg class="flow" viewBox="0 0 1120 250" role="img" aria-label="An oscillator: wave, pitch, filter 1 and 2, level, then insert effect, reverb or dry, then out. LFO, noise and three envelopes move them."><path d="M0 55H670V28H1060M670 55V125H860M670 55V90H1060M1060 28V125H860M1060 90H1120M270 55V191M420 55V191M570 55V191M120 55V191M60 191H640"/><rect x="60" y="28" width="120" height="54" rx="4"/><text x="120.0" y="60">WAVE</text><rect x="210" y="28" width="120" height="54" rx="4"/><text x="270.0" y="52">PITCH</text><text class="sub" x="270.0" y="71">env 1</text><rect x="360" y="28" width="120" height="54" rx="4"/><text x="420.0" y="52">FILTER 1, 2</text><text class="sub" x="420.0" y="71">env 2</text><rect x="510" y="28" width="120" height="54" rx="4"/><text x="570.0" y="52">LEVEL</text><text class="sub" x="570.0" y="71">env 3</text><path d="M700 28V28"/><rect x="740" y="2" width="170" height="46" rx="4"/><text x="825" y="30">INSERT EFFECT</text><rect x="740" y="102" width="170" height="46" rx="4"/><text x="825" y="130">REVERB</text><text class="sub" x="825" y="82">dry</text><rect x="60" y="164" width="580" height="54" rx="4"/><text x="350" y="187">LFO, NOISE, ENVELOPES, WHEELS, KEYS, PEDALS</text><text class="sub" x="350" y="206">whatever you choose as a source</text></svg></div>
+  <div class="about">
+    <p>On the next five pages, choose what you edit at the top: sound 1 to 4, then <b>OSC 1</b> or <b>OSC 2</b>. <b>SOUND ON</b> switches the whole sound, <b>OSCILLATOR</b> on <a href="#mix">mix</a> one oscillator.</p>
+    <p>Nearly everything can be moved by something else. Set a <b>SOURCE</b>, then an <b>AMOUNT</b>. <a href="#sources">Sources</a> has them all.</p>
+    <p>To start from nothing, press <b>INIT</b>: one sound, one sawtooth, filters open.</p>
+    <p>Some changes are heard only from the next note on. The real one does that too.</p>
+  </div>
+</section>
+
+<section id="wave">
+  <h2>wave</h2>
+  <p class="lead">What the oscillator plays. Most of the 58 waves are Transwaves: chains of short frames that you can travel through while a note sounds.</p>
+  <div class="toy" data-toy="wave"></div>
+  <p>That is the secret of the Fizmo. Let an envelope, an LFO or the <b>I</b> knob move through the frames, and the sound itself changes, not only its brightness.</p>
+  <h3>Wave position</h3>
+  <table class="range">
+    <tr><th>START</th><td>0 to 127</td><td>The frame a Transwave starts at. It does nothing to waves without frames.</td></tr>
+    <tr><th>MOD SOURCE</th><td><a href="#sources">a source</a></td><td>What moves through the frames.</td></tr>
+    <tr><th>MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>SHIFT</th><td>-64 to 63</td><td>Plays what the wave has for lower or higher keys, at the same pitch. You hear it where a wave was made in parts, such as the drums.</td></tr>
+    <tr><th>SHIFT MODE</th><td>0 to 4</td><td>How <b>SHIFT</b> works. 0 switches it off, 1 to 4 are four ways to do it.</td></tr>
+    <tr><th>PLAY MODE</th><td>0 to 1</td><td>Nearly all factory presets have 0.</td></tr>
+  </table>
+  <h3>Pitch</h3>
+  <table class="range">
+    <tr><th>SEMITONE</th><td>-64 to 63</td><td>Transposes.</td></tr>
+    <tr><th>FINE</th><td>-127 to 127</td><td>Tunes finely. Set two oscillators a little apart to thicken a sound.</td></tr>
+    <tr><th>KEY TRACK</th><td>-16 to 17</td><td>How the keys change the pitch. 17 is a normal keyboard. 0 gives every key the same pitch, good for drums. Below 0 the keyboard runs backwards.</td></tr>
+    <tr><th>GLIDE MODE</th><td>MODE 0, MODE 1</td><td><b>MODE 1</b> glides from note to note, <b>MODE 0</b> doesn’t.</td></tr>
+    <tr><th>GLIDE TIME</th><td>0 to 127</td><td>How long the glide takes.</td></tr>
+    <tr><th>ENV 1 AMOUNT</th><td>-127 to 127</td><td>How far envelope 1 bends the pitch.</td></tr>
+    <tr><th>LFO AMOUNT</th><td>0 to 127</td><td>How far this oscillator’s LFO bends the pitch: vibrato.</td></tr>
+    <tr><th>MOD SOURCE</th><td><a href="#sources">a source</a></td><td>Something else that bends it.</td></tr>
+    <tr><th>MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>MOD RANGE</th><td>0 to 64</td><td>How far <b>MOD AMOUNT</b> can reach.</td></tr>
+  </table>
+  <h3>The 58 waves</h3>
+  <ol class="names">
+    <li><i>1</i> SAWTOOTH</li><li><i>2</i> SQUARE WAVE</li><li><i>3</i> FIZDRUMS</li><li><i>4</i> LONG GONG 2</li><li><i>5</i> CHIME-X</li><li><i>6</i> MIRROR-X</li><li><i>7</i> SPARKLERS</li><li><i>8</i> TUBULAR-X</li><li><i>9</i> BELL XWAVE 3</li><li><i>10</i> BELL XWAVE 4</li><li><i>11</i> MULTI BELL</li><li><i>12</i> REZ LOOPS-2</li><li><i>13</i> FAT SQUAREZ</li><li><i>14</i> SAW REZ SWEEP</li><li><i>15</i> TRANS BOY</li><li><i>16</i> QUITE ODD</li><li><i>17</i> STEPS REZ</li><li><i>18</i> REZ SWEEP</li><li><i>19</i> TINE XWAVE</li><li><i>20</i> REZ POP ATAKS</li><li><i>21</i> VOWELS</li><li><i>22</i> SYLLABLES</li><li><i>23</i> VODER-X</li><li><i>24</i> TRANSWAVE AA</li><li><i>25</i> TRANSWAVE AH</li><li><i>26</i> TRANSWAVE EE</li><li><i>27</i> TRANSWAVE OO</li><li><i>28</i> HARMONIX</li><li><i>29</i> BASS REZ 2</li><li><i>30</i> CYBORG</li><li><i>31</i> TRANS E.PIANO</li><li><i>32</i> FRANKENWAVE</li><li><i>33</i> TRANZGRUV 04</li><li><i>34</i> LIGHT YEARS</li><li><i>35</i> TRANZGRUV 05</li><li><i>36</i> RAT BREATH X</li><li><i>37</i> PULSEWAVEMOD</li><li><i>38</i> SAMPLE &amp; HOLD</li><li><i>39</i> GREEN TRANCE</li><li><i>40</i> YELLOW TRANCE</li><li><i>41</i> COLOR WHEEL</li><li><i>42</i> 1K TEST SINE</li><li><i>43</i> TRAN-REZ BASS</li><li><i>44</i> ANA BS XWAVE</li><li><i>45</i> TRANZGRUV 09</li><li><i>46</i> TRANZGRUV 10</li><li><i>47</i> STEPS</li><li><i>48</i> CLAVINEX</li><li><i>49</i> TRANZGRUV 02</li><li><i>50</i> U B RANDOM</li><li><i>51</i> STEP UP</li><li><i>52</i> REZ SQUARE</li><li><i>53</i> GET EVEN</li><li><i>54</i> POLYMOD SWEEP</li><li><i>55</i> ANALOG PAD X</li><li><i>56</i> ORGAN XWAVE</li><li><i>57</i> TRI SWEEP</li><li><i>58</i> BRAINIAC</li>
+  </ol>
+</section>
+
+<section id="filter">
+  <h2>filter</h2>
+  <p class="lead">Two filters, one after the other. <b>MODE</b> says what they are.</p>
+  <div class="toy" data-toy="filter"></div>
+  <h3>Modes</h3>
+  <table class="keys">
+    <tr><th>0</th><td>Two-pole low-pass, then a two-pole high-pass. What is between the two cutoffs stays.</td></tr>
+    <tr><th>1</th><td>Three-pole low-pass, then a one-pole high-pass.</td></tr>
+    <tr><th>2</th><td>Two low-passes of two poles each.</td></tr>
+    <tr><th>3</th><td>A three-pole and a one-pole low-pass.</td></tr>
+    <tr><th>4</th><td>Two low-passes with resonance. The one for most sounds.</td></tr>
+    <tr><th>5</th><td>Two band-passes with resonance.</td></tr>
+    <tr><th>6</th><td>No filter.</td></tr>
+  </table>
+  <h3>Filter 1</h3>
+  <table class="range">
+    <tr><th>MODE</th><td>0 to 6</td><td>Which two filters there are. See below.</td></tr>
+    <tr><th>CUTOFF</th><td>0 to 127</td><td>Where a low-pass starts to take the highs away. 127 is fully open.</td></tr>
+    <tr><th>RESONANCE</th><td>0 to 50</td><td>A peak at the cutoff. Only in modes 4 and 5, where it works on both filters.</td></tr>
+    <tr><th>ENV 2 AMOUNT</th><td>0 to 127</td><td>How far envelope 2 opens the filter.</td></tr>
+    <tr><th>MOD SOURCE</th><td><a href="#sources">a source</a></td><td>Something else that moves the cutoff.</td></tr>
+    <tr><th>MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>KEY TRACK</th><td>-16 to 16</td><td>Above 0, higher keys open the filter more. Below 0, lower keys do.</td></tr>
+    <tr><th>TRACK BREAK</th><td>C-1 to G9</td><td>The key that <b>KEY TRACK</b> turns around. It changes nothing there.</td></tr>
+    <tr><th>LINK</th><td>OFF, ON</td><td>On, filter 2 follows the cutoff of filter 1.</td></tr>
+  </table>
+  <h3>Filter 2</h3>
+  <table class="range">
+    <tr><th>CUTOFF</th><td>0 to 127</td><td>The cutoff of the second filter. In modes 0 and 1 it is a high-pass: there 0 is fully open, and 127 leaves hardly any bass.</td></tr>
+    <tr><th>RESONANCE</th><td>0 to 50</td><td>Has no effect. The sound chip takes the resonance of filter 1 for both.</td></tr>
+    <tr><th>ENV 2 AMOUNT</th><td>0 to 127</td><td>How far envelope 2 moves it.</td></tr>
+    <tr><th>MOD SOURCE</th><td><a href="#sources">a source</a></td><td>Something else that moves it.</td></tr>
+    <tr><th>MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>KEY TRACK</th><td>-16 to 16</td><td>As on filter 1.</td></tr>
+    <tr><th>TRACK BREAK</th><td>C-1 to G9</td><td>As on filter 1.</td></tr>
+  </table>
+</section>
+
+<section id="env">
+  <h2>env</h2>
+  <p class="lead">Three envelopes for every oscillator: <b>ENV 1</b> for the pitch, <b>ENV 2</b> for the filter, <b>ENV 3</b> for the level. Any of them can move other things too.</p>
+  <div class="toy" data-toy="env"></div>
+  <p>The Fizmo’s panel only has attack, decay, sustain and release. Here you get all five stages of its operating system. Ten steps more double a time: 20 is about 0.2 s, 40 about 0.8 s, 60 about 3 s.</p>
+  <table class="range">
+    <tr><th>ATTACK</th><td>0 to 99</td><td>The time to <b>ATTACK LEVEL</b>.</td></tr>
+    <tr><th>DECAY</th><td>0 to 99</td><td>The time from <b>LEVEL 3</b> to <b>SUSTAIN</b>.</td></tr>
+    <tr><th>SUSTAIN</th><td>0 to 127</td><td>The level while you hold the key.</td></tr>
+    <tr><th>RELEASE</th><td>0 to 99</td><td>The time back to nothing after you let go.</td></tr>
+    <tr><th>ATTACK LEVEL</th><td>0 to 127</td><td>The first level.</td></tr>
+    <tr><th>TIME 2</th><td>0 to 99</td><td>The time to <b>LEVEL 2</b>.</td></tr>
+    <tr><th>LEVEL 2</th><td>0 to 127</td><td>The second level.</td></tr>
+    <tr><th>TIME 3</th><td>0 to 99</td><td>The time to <b>LEVEL 3</b>.</td></tr>
+    <tr><th>LEVEL 3</th><td>0 to 127</td><td>The third level.</td></tr>
+    <tr><th>VEL &gt; RELEASE</th><td>-127 to 127</td><td>How much velocity changes the release. Below 0, a hard key rings longer.</td></tr>
+    <tr><th>VEL &gt; LEVELS</th><td>0 to 127</td><td>How much softer a soft key is.</td></tr>
+    <tr><th>VEL &gt; ATTACK</th><td>0 to 99</td><td>How much velocity changes the attack.</td></tr>
+    <tr><th>KEY SCALING</th><td>0 to 99</td><td>How much the key you play changes the times.</td></tr>
+    <tr><th>MODE</th><td>NORMAL, FINISH, REPEAT</td><td><b>NORMAL</b> goes to the release when you let go. <b>FINISH</b> always plays to the end, for drums. <b>REPEAT</b> starts over while you hold the key.</td></tr>
+    <tr><th>VEL CURVE</th><td>0 to 9</td><td>Ten ways to turn how hard you play into velocity for this envelope.</td></tr>
+  </table>
+</section>
+
+<section id="mod">
+  <h2>mod</h2>
+  <p class="lead">An LFO and a random generator for every oscillator.</p>
+  <div class="toy" data-toy="lfo"></div>
+  <h3>LFO</h3>
+  <table class="range">
+    <tr><th>SHAPE</th><td>TRIANGLE to RAMP</td><td>Nine shapes. Those with <b>POS</b>, <b>SQUARE</b> and <b>RAMP</b> only go up from the value that they move, the others to both sides.</td></tr>
+    <tr><th>RATE</th><td>0 to 99</td><td>How fast. 0 stands still, 40 is about 2.4 Hz, 60 about 5 Hz, 99 about 20 Hz.</td></tr>
+    <tr><th>SYNC</th><td>FREE to 1/32</td><td><b>FREE</b> goes by <b>RATE</b>. The rest are note lengths at <b>TEMPO</b> on <a href="#arp">arp</a>. T is a triplet.</td></tr>
+    <tr><th>DEPTH</th><td>0 to 127</td><td>How strong it is. At 0 nothing it moves will move, unless <b>DEPTH SOURCE</b> helps.</td></tr>
+    <tr><th>DELAY</th><td>0 to 99</td><td>How long after the key it comes in.</td></tr>
+    <tr><th>START PHASE</th><td>0 to 127</td><td>Where in its shape it starts.</td></tr>
+    <tr><th>KEY RESTART</th><td>OFF, ON</td><td>On, every key starts it anew.</td></tr>
+    <tr><th>DEPTH SOURCE</th><td><a href="#sources">a source</a></td><td>What changes <b>DEPTH</b>. With <b>MOD WHEEL</b> here, the wheel brings in vibrato.</td></tr>
+    <tr><th>DEPTH AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>RATE SOURCE</th><td><a href="#sources">a source</a></td><td>What changes <b>RATE</b>.</td></tr>
+    <tr><th>RATE AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+  </table>
+  <h3>Noise generator</h3>
+  <table class="range">
+    <tr><th>NOISE RATE</th><td>0 to 127</td><td>How often it picks a new random value.</td></tr>
+    <tr><th>NOISE SYNC</th><td>FREE to 1/32</td><td>As for the LFO.</td></tr>
+  </table>
+</section>
+
+<section id="sources">
+  <h2>sources</h2>
+  <p class="lead">What can move a value. Choose one wherever it says <b>SOURCE</b>.</p>
+  <table class="keys">
+    <tr><th>OFF</th><td>Nothing.</td></tr>
+    <tr><th>FULL</th><td>Always at full. The amount then sets the value by hand, good for the frame of a Transwave.</td></tr>
+    <tr><th>LFO</th><td>The LFO of this oscillator.</td></tr>
+    <tr><th>NOISE, SMOOTH NOISE</th><td>Random values, in jumps or gliding.</td></tr>
+    <tr><th>ENV 1, ENV 2, ENV 3</th><td>The envelopes of this oscillator.</td></tr>
+    <tr><th>VELOCITY, VEL+PRESS</th><td>How hard you play. The second adds pressure.</td></tr>
+    <tr><th>MIDI KEY, KEYBOARD</th><td>Which key you play. The first counts from the lowest, the second up and down from middle C.</td></tr>
+    <tr><th>PRESSURE</th><td>How hard you press a held key.</td></tr>
+    <tr><th>PITCH WHEEL, MOD WHEEL, WHEEL+PRESS</th><td>The wheels. The last is the mod wheel and pressure together.</td></tr>
+    <tr><th>FOOT PEDAL</th><td>MIDI controller 4.</td></tr>
+    <tr><th>SUSTAIN, SOSTENUTO</th><td>The pedals, all or nothing.</td></tr>
+    <tr><th>SYS CTRL 1, SYS CTRL 2, SYS CTRL 3, SYS CTRL 4</th><td>Four controllers that you choose on <a href="#panel">panel</a>. 3 is the <b>F</b> knob, 4 is the <b>O</b> knob.</td></tr>
+    <tr><th>SOURCE 23, SOURCE 24</th><td>The Fizmo’s guide lists patch select and a global LFO at the end.</td></tr>
+  </table>
+  <p>With an amount below 0 a source works the other way round.</p>
+</section>
+
+<section id="mix">
+  <h2>mix</h2>
+  <p class="lead">How loud, where, through which effect, and for which keys.</p>
+  <h3>Level and output</h3>
+  <table class="range">
+    <tr><th>OSCILLATOR</th><td>OFF, ON</td><td>Switches this oscillator.</td></tr>
+    <tr><th>VOLUME</th><td>-72 to 14</td><td>Its level.</td></tr>
+    <tr><th>PAN</th><td>-64 to 63</td><td>Left to right. 0 is the middle.</td></tr>
+    <tr><th>FX BUS</th><td>INSERT, CHORUS, LIGHT REVERB, MEDIUM REVERB, WET REVERB, DRY</td><td>Where it goes: through the insert effect, into the reverb in three strengths, or straight out. Nothing listens to <b>CHORUS</b>, so an oscillator there is silent.</td></tr>
+    <tr><th>VOL MOD SOURCE</th><td><a href="#sources">a source</a></td><td>What moves the volume.</td></tr>
+    <tr><th>VOL MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>PAN MOD SOURCE</th><td><a href="#sources">a source</a></td><td>What moves the pan.</td></tr>
+    <tr><th>PAN MOD AMOUNT</th><td>-127 to 127</td><td>How far it goes, and which way.</td></tr>
+    <tr><th>ROLLOFF MODE</th><td>OFF, BELOW, ABOVE</td><td>Fades the oscillator out below or above a key. Two with the same key make a soft split.</td></tr>
+    <tr><th>ROLLOFF KEY</th><td>C-1 to G9</td><td>The key where the fade starts.</td></tr>
+    <tr><th>ROLLOFF SLOPE</th><td>0 to 127</td><td>How steep it is.</td></tr>
+  </table>
+  <h3>Keys and velocity</h3>
+  <table class="range">
+    <tr><th>KEY LOW</th><td>C-1 to G9</td><td>The lowest key that plays it.</td></tr>
+    <tr><th>KEY HIGH</th><td>C-1 to G9</td><td>The highest.</td></tr>
+    <tr><th>VELOCITY LOW</th><td>0 to 127</td><td>The softest key that plays it.</td></tr>
+    <tr><th>VELOCITY HIGH</th><td>0 to 127</td><td>The hardest. Two oscillators with a limit in common switch by how hard you play.</td></tr>
+    <tr><th>DELAY LOW</th><td>0 to 127</td><td>Waits before the note starts, in steps of 1 ms.</td></tr>
+    <tr><th>DELAY HIGH</th><td>0 to 127</td><td>The same in steps of about a quarter of a second.</td></tr>
+    <tr><th>TRIGGER</th><td>0 to 120</td><td>0 always plays. Any other number is a MIDI controller, and the oscillator plays only while it stands between the next two.</td></tr>
+    <tr><th>TRIGGER LOW</th><td>0 to 127</td><td>The lowest value of that controller.</td></tr>
+    <tr><th>TRIGGER HIGH</th><td>0 to 127</td><td>The highest.</td></tr>
+    <tr><th>VOICE MODE</th><td>POLY, MONO</td><td><b>MONO</b> plays one note at a time.</td></tr>
+    <tr><th>KEY GROUP</th><td>0 to 16</td><td>0 is none. In a group a new note cuts off the last, as with open and closed hats.</td></tr>
+    <tr><th>PITCH BEND</th><td>OFF, ON</td><td>Whether it follows the pitch wheel.</td></tr>
+    <tr><th>SUSTAIN PEDAL</th><td>OFF, ON</td><td>Whether it follows the pedal.</td></tr>
+  </table>
+</section>
+
+<section id="fx">
+  <h2><i>5</i>fx</h2>
+  <p class="lead">One insert effect and one reverb for the whole preset. <b>FX BUS</b> on <a href="#mix">mix</a> sends each oscillator to one of them, or past both.</p>
+  <table class="range">
+    <tr><th>INSERT EFFECT</th><td>PARAMETRIC EQ to VOCODER</td><td>One of 41. Click the name for the list.</td></tr>
+    <tr><th>VARIATION</th><td>PRESET to 12</td><td>Ready-made settings of the effect, 3 to 12 of them. They replace those of the preset until you load it again. <b>PRESET</b> is the preset’s own.</td></tr>
+    <tr><th>REVERB</th><td>PRESET to 7</td><td>Ready-made reverbs: 0 a plate, 1 a large and 2 a small hall, 3 a big and 4 a small room, 5 reflections, 6 a bright one, 7 a huge place.</td></tr>
+    <tr><th>EFFECT MIX</th><td>0 to 127</td><td>How much of the insert effect you hear.</td></tr>
+    <tr><th>REVERB MIX</th><td>0 to 127</td><td>How loud the reverb is for all oscillators in it.</td></tr>
+  </table>
+  <h3>The 41 insert effects</h3>
+  <ol class="names">
+    <li><i>0</i> PARAMETRIC EQ</li><li><i>1</i> HALL REVERB</li><li><i>2</i> LARGE ROOM</li><li><i>3</i> SMALL ROOM</li><li><i>4</i> LARGE PLATE</li><li><i>5</i> SMALL PLATE</li><li><i>6</i> NON LINEAR 1</li><li><i>7</i> NON LINEAR 2</li><li><i>8</i> GATED REVERB</li><li><i>9</i> STEREO CHORUS</li><li><i>10</i> 8 VOICE CHORUS</li><li><i>11</i> REVERB &gt; CHORUS</li><li><i>12</i> REVERB &gt; FLANGER</li><li><i>13</i> REVERB &gt; PHASER</li><li><i>14</i> CHORUS &gt; REVERB</li><li><i>15</i> FLANGER &gt; REVERB</li><li><i>16</i> PHASER &gt; REVERB</li><li><i>17</i> EQ &gt; REVERB</li><li><i>18</i> SPINNER &gt; REVERB</li><li><i>19</i> DDL &gt; CHORUS</li><li><i>20</i> DDL &gt; FLANGER</li><li><i>21</i> DDL &gt; PHASER</li><li><i>22</i> DDL &gt; EQ</li><li><i>23</i> MULTI-TAP DDL</li><li><i>24</i> DIST &gt; CHORUS</li><li><i>25</i> DIST &gt; FLANGER</li><li><i>26</i> DIST &gt; PHASER</li><li><i>27</i> DIST &gt; AUTOWAH</li><li><i>28</i> RESVCF &gt; DDL</li><li><i>29</i> DIST &gt; VCF &gt; DDL</li><li><i>30</i> PITCH DETUNE</li><li><i>31</i> CHATTER BOX</li><li><i>32</i> FORMANT MORPH</li><li><i>33</i> ROTARY SPEAKER</li><li><i>34</i> TUNABLE SPEAKER</li><li><i>35</i> GUITAR AMP</li><li><i>36</i> DIST &gt; DDL &gt; TREM</li><li><i>37</i> COMP &gt; DDL &gt; TREM</li><li><i>38</i> EQ &gt; COMP &gt; GATE</li><li><i>39</i> EQ CHORUS DDL</li><li><i>40</i> VOCODER</li>
+  </ol>
+  <p>DDL is a digital delay. <b>VOCODER</b> needs something to listen to: send a voice to Gizmo’s sidechain and play chords.</p>
+</section>
+
+<section id="arp">
+  <h2><i>6</i>arp</h2>
+  <p class="lead">Hold a key or a chord, and it plays a pattern.</p>
+  <table class="range">
+    <tr><th>TEMPO</th><td>25 to 320</td><td>In beats per minute. It is also the clock of synced LFOs, noises and effects.</td></tr>
+    <tr><th>ARPEGGIATOR</th><td>OFF, ON</td><td>Starts and stops it.</td></tr>
+    <tr><th>KEYBOARD</th><td>OFF, ON</td><td>On, your notes go to the arpeggiator. Off, you play along with it.</td></tr>
+    <tr><th>RANGE</th><td>0 OCT, 1 OCT, 2 OCT, 3 OCT, 4 OCT</td><td>How many octaves up and down the notes spread.</td></tr>
+    <tr><th>PATTERN</th><td>PRESET to 117</td><td>What it plays. Some patterns are phrases that your key transposes, others put your own notes in an order. <b>PRESET</b> is the preset’s own.</td></tr>
+    <tr><th>RESOLUTION</th><td>1/1 to 1/1T</td><td>How long a step is. T is a triplet.</td></tr>
+    <tr><th>DURATION</th><td>0 to 99</td><td>How much of its step a note fills, in percent.</td></tr>
+    <tr><th>FEEL</th><td>PRESET to 59</td><td>Ready-made grooves. 1 to 25 are swing, more and more of it.</td></tr>
+    <tr><th>MINOR 3RDS</th><td>OFF, ON</td><td>Adds a minor third to each note.</td></tr>
+    <tr><th>MAJOR 3RDS</th><td>OFF, ON</td><td>Adds a major third.</td></tr>
+    <tr><th>4THS</th><td>OFF, ON</td><td>Adds a fourth.</td></tr>
+    <tr><th>5THS</th><td>OFF, ON</td><td>Adds a fifth.</td></tr>
+    <tr><th>OCTAVES</th><td>OFF, ON</td><td>Adds an octave. Only one of these five is on at a time.</td></tr>
+    <tr><th>LOW NOTE</th><td>C-1 to G9</td><td>The lowest note it takes and plays.</td></tr>
+    <tr><th>HIGH NOTE</th><td>C-1 to G9</td><td>The highest.</td></tr>
+    <tr><th>TOUCH</th><td>OFF, ON</td><td>On, it plays as hard as you do. Off, always at full velocity.</td></tr>
+    <tr><th>CENTER RANGE</th><td>OFF, ON</td><td>Moves the notes near middle C.</td></tr>
+    <tr><th>NOTE LIMIT</th><td>0 to 99</td><td>How many notes it plays before it starts over.</td></tr>
+    <tr><th>HELD NOTES</th><td>OFF, ON</td><td>On, it goes on after you let go, until you play something else.</td></tr>
+  </table>
+  <p>It counts by its own <b>TEMPO</b>, as the Fizmo does.</p>
+</section>
+
+<section id="xmod">
+  <h2><i>7</i>xmod</h2>
+  <p class="lead">All Zerosize synths and effects on your computer see each other. Let something in one move something in another.</p>
+  <ol class="steps">
+    <li>Open <b>XMOD</b>. Rows are where it comes from, columns where it goes.</li>
+    <li>Click the cell where the two meet.</li>
+    <li>Press <b>+ ROUTE</b>, and choose a source and a destination.</li>
+    <li>Set <b>DEPTH</b> and <b>CURVE</b>. <b>INV</b> turns it over.</li>
+    <li><b>MUTE ALL ROUTES</b> lets you hear it without.</li>
+  </ol>
+  <table class="keys" style="margin-top:40px">
+    <tr><th>Gizmo sends</th><td>LFO, envelopes, noises and audio of each of its eight oscillators, the knobs, wheels, pedals and pressure, and four macros that your DAW can automate.</td></tr>
+    <tr><th>Gizmo takes</th><td>Pitch, wave position, both cutoffs, resonance, level and pan, for one oscillator or for <b>ALL</b>, and audio into its effects and its line input.</td></tr>
+    <tr><th>Gizmo doesn’t take</th><td>Envelope times, LFO rates and the effect mix. The operating system keeps those to itself.</td></tr>
+  </table>
+  <p>Your project keeps the routes. A Gizmo that is moved by another waits for it. Your DAW makes up for the wait as it does for any latency.</p>
+</section>
+
+<section id="panel">
+  <h2><i>8</i>panel</h2>
+  <p class="lead">The front panel of the instrument, with its display, its lamps and all 34 buttons. For when you would rather work the way the hardware does.</p>
+  <table class="keys">
+    <tr><th>SAVE</th><td>Press it twice to store the preset in the instrument. All your projects then see it in <b>FIZMO 1</b> or <b>FIZMO 2</b>.</td></tr>
+    <tr><th>DUMP</th><td>Press it twice to send the preset as SysEx.</td></tr>
+    <tr><th>TEMPO</th><td>Hold it to see the tempo.</td></tr>
+    <tr><th>COMPARE</th><td>Goes back and forth between the stored preset and what you changed with these buttons. For changes on other pages, use <b>REVERT</b>.</td></tr>
+  </table>
+  <h3>MIDI menu</h3>
+  <p>These belong to the instrument, not to the preset.</p>
+  <table class="range">
+    <tr><th>BASE CHANNEL</th><td>1 to 16</td><td>The MIDI channel.</td></tr>
+    <tr><th>SYSEX ID</th><td>0 to 127</td><td>The number that SysEx files are for. Change it only if files for another number should load.</td></tr>
+    <tr><th>TOUCH CURVE</th><td>1 to 6</td><td>How the keyboard answers. 1 is for a soft touch, 4 for a hard one. 5 always plays medium, 6 always hard.</td></tr>
+    <tr><th>FOOT SWITCH 1</th><td>OFF to PREVIOUS</td><td>What the first pedal does.</td></tr>
+    <tr><th>FOOT SWITCH 2</th><td>OFF to PREVIOUS</td><td>What the second does.</td></tr>
+    <tr><th>PITCH BEND</th><td>0 to 12</td><td>How far the pitch wheel bends, in semitones.</td></tr>
+    <tr><th>HELD BEND</th><td>OFF, ON</td><td>On, the wheel bends only keys you still hold, not notes on the pedal.</td></tr>
+    <tr><th>TUNING</th><td>-50 to 49</td><td>Tunes the whole instrument, in cents.</td></tr>
+    <tr><th>KEYBOARD OUT</th><td>LOCAL, BOTH, MIDI</td><td>Whether keys play the sounds here, send MIDI, or both.</td></tr>
+    <tr><th>SYS1</th><td>0 to 119</td><td>The MIDI controller behind the source <b>SYS CTRL 1</b>.</td></tr>
+    <tr><th>SYS2</th><td>0 to 119</td><td>Behind <b>SYS CTRL 2</b>.</td></tr>
+    <tr><th>SYS3</th><td>0 to 119</td><td>Behind <b>SYS CTRL 3</b>, which is the <b>F</b> knob.</td></tr>
+    <tr><th>SYS4</th><td>0 to 119</td><td>Behind <b>SYS CTRL 4</b>, which is the <b>O</b> knob.</td></tr>
+    <tr><th>SEND NRPN</th><td>OFF, ON</td><td>Sends what you change on the panel as MIDI.</td></tr>
+    <tr><th>ARP MIDI OUT</th><td>LOCAL, BOTH, MIDI</td><td>Whether the arpeggiator plays here, sends MIDI, or both.</td></tr>
+    <tr><th>ARP BYPASS</th><td>OFF, ON, PRESET, PANEL, ARP</td><td>Who decides whether your keys go to the arpeggiator. <b>OFF</b>: they always do. <b>ON</b>: never.</td></tr>
+    <tr><th>TEMPO SOURCE</th><td>PRESET, PANEL</td><td>Whether a new preset brings its tempo, or the one you set stays.</td></tr>
+    <tr><th>DUMP DELAY</th><td>0 to 3</td><td>Slows SysEx down for old gear. 0 is the fastest.</td></tr>
+    <tr><th>LINE INPUT</th><td>OFF, ON</td><td>On, the sidechain goes through every insert effect. Off, only the vocoder hears it.</td></tr>
+  </table>
+</section>
+
+<section id="analyzer">
+  <h2><i>9</i>analyzer</h2>
+  <p class="lead">What comes out of Gizmo.</p>
+  <table class="keys">
+    <tr><th>1/3-OCT, FFT</th><td>The spectrum in 31 bands, or in fine detail.</td></tr>
+    <tr><th>IN</th><td>Both channels together, the left or the right.</td></tr>
+    <tr><th>LIVE, HOLD</th><td>Freezes the picture.</td></tr>
+    <tr><th>RESET PEAKS</th><td>Forgets the highest levels.</td></tr>
+    <tr><th>OSCILLOSCOPE</th><td>The waveform. <b>TRIG</b> says whether it starts where the wave rises or falls.</td></tr>
+    <tr><th>CORR</th><td>How alike left and right are. 1 is mono, 0 is wide. Below 0, something is lost in mono.</td></tr>
+  </table>
+</section>
+
+<section id="rom">
+  <h2><i>10</i>rom</h2>
+  <p class="lead">The waves. Gizmo brings its own, made from scratch to match the Fizmo’s. Here you can change them.</p>
+  <table class="keys">
+    <tr><th>BUILT-IN</th><td>Gizmo’s own waves.</td></tr>
+    <tr><th>CUSTOM</th><td>The same with your WAV files in some places. Click a wave, then <b>CHOOSE WAV</b>. <b>CLEAR</b> takes it out. Cycles of 2048 samples become a Transwave.</td></tr>
+    <tr><th>WAVETABLES</th><td>A zip of the Fizmo’s waves as wavetables. <b>CHOOSE TABLES</b>, and don’t unzip it.</td></tr>
+    <tr><th>OWN DUMP</th><td>The ROM of your own Fizmo, if you have read it out. <b>CHOOSE DUMP</b>.</td></tr>
+    <tr><th>OWN ZIP</th><td>A zip that you exported and changed, or <a href="https://github.com/zerosize-audio/gizmo#build-the-closest-rom-yourself">built yourself</a>. <b>CHOOSE ZIP</b>.</td></tr>
+  </table>
+  <p>Choose one under <b>USE</b> and press <b>LOAD ROM</b>. The instrument starts again with it.</p>
+  <h3>Change the waves yourself</h3>
+  <p><b>EXPORT ZIP</b> writes the waves that play now, one WAV each. Edit some in any editor, zip the folder and load it with <b>CHOOSE ZIP</b>. What you didn’t touch comes back exactly as it was.</p>
+</section>
+
+<section id="setup">
+  <h2><i>11</i>setup</h2>
+  <table class="keys">
+    <tr><th>OPERATING SYSTEM</th><td><b>CHOOSE</b> another file, or <b>RELOAD</b> to start the instrument again.</td></tr>
+    <tr><th>WAVE ROM</th><td>Which waves play. Change them on <a href="#rom">rom</a>.</td></tr>
+    <tr><th>PRESET FILES</th><td><b>IMPORT .SYX</b> and <b>EXPORT .SYX</b>, as on <a href="#presets">presets</a>.</td></tr>
+    <tr><th>DATA FOLDER</th><td>Where Gizmo keeps the OS, your banks and your waves. <b>OPEN</b> shows it. Back it up with your projects.</td></tr>
+    <tr><th>DAC EMULATION</th><td>The converter at the Fizmo’s output: a slight ripple, and its noise and distortion far down. Subtle, and off at first.</td></tr>
+    <tr><th>3D BACKGROUND</th><td>The instrument behind the pages, on or off.</td></tr>
+    <tr><th>WINDOW SIZE</th><td>From 62 % to 150 %. Or drag the lower right corner.</td></tr>
+    <tr><th>INSTRUMENT</th><td>How fast it runs, how long it took to start, and how often it was late (<b>DROPOUTS</b>).</td></tr>
+  </table>
+</section>
+
+<section id="shortcuts">
+  <h2><i>12</i>shortcuts</h2>
+  <table class="keys">
+    <tr><th>Drag</th><td>Up and down, on a knob.</td></tr>
+    <tr><th>Shift-drag</th><td>Finely.</td></tr>
+    <tr><th>Wheel</th><td>One step at a time.</td></tr>
+    <tr><th>Double-click</th><td>Type a value. Enter sets it, Escape leaves it.</td></tr>
+    <tr><th>Alt-click</th><td>Back to the value of the preset.</td></tr>
+    <tr><th>Click a name</th><td>Opens the list: waves, effects, sources.</td></tr>
+    <tr><th>The corner</th><td>Drag it to resize the window. Double-click it for the first size.</td></tr>
+  </table>
+</section>
+
+<section id="help">
+  <h2><i>13</i>if it is silent</h2>
+  <table class="keys">
+    <tr><th>OS FILE NEEDED</th><td>Press <b>CHOOSE OS FILE</b>. Only version 1.10 works. The <a href="https://github.com/zerosize-audio/gizmo#get-the-os">readme</a> says where to get it.</td></tr>
+    <tr><th>No sound</th><td>Does <b>VOICES</b> at the top count when you play? If not, no notes arrive: look at the track, and at <b>BASE CHANNEL</b> on <a href="#panel">panel</a>. If it does, turn up <b>VOLUME</b> on <a href="#home">home</a>, and see whether a sound is on.</td></tr>
+    <tr><th>One oscillator is silent</th><td>Is its <b>FX BUS</b> on <b>CHORUS</b>? Is its range of keys, velocity or its <b>TRIGGER</b> too narrow? All are on <a href="#mix">mix</a>.</td></tr>
+    <tr><th>RESONANCE does nothing</th><td>Set <b>MODE</b> on <a href="#filter">filter</a> to 4 or 5.</td></tr>
+    <tr><th>START does nothing</th><td>The wave has no frames. Try 24, <b>TRANSWAVE AA</b>.</td></tr>
+    <tr><th>VOCODER is silent</th><td>It needs audio in the sidechain.</td></tr>
+    <tr><th>It crackles</th><td>Gizmo emulates a whole computer. Look at <b>RT</b> at the top: near 1 your processor can’t keep up. Use a larger buffer, or freeze tracks.</td></tr>
+    <tr><th>macOS won’t load it</th><td>Clear the download mark. This is for VST3; <code>INSTALL.txt</code> has the other formats.</td></tr>
+  </table>
+<pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Gizmo.vst3</pre>
+  <p>Something else? <a href="https://github.com/zerosize-audio/gizmo/issues">Tell us</a>, and say which system, DAW and format you use.</p>
+</section>
+
+<footer>
+  Gizmo by Zerosize Audio<br>
+  <a href="https://github.com/zerosize-audio/gizmo">source</a> · <a href="https://github.com/zerosize-audio/gizmo/blob/main/docs/ARCHITECTURE.md">how it works</a> · <a href="https://www.youtube.com/watch?v=_cN8Sx85FIs">demo video</a><br>
+  Ensoniq and Fizmo are names of their owners, who have no part in this plugin.
+</footer>
+</main>
+</div>
+</body>
+</html>
